@@ -1,11 +1,18 @@
 # Streamlit theme + server config for the RAG Knowledge Assistant UI.
+# The base theme is the LIGHT palette and the fonts. The app opens in dark mode
+# (the default) by injecting CSS over this -- see ui/common.py (inject_theme).
 [theme]
 base = "light"
-primaryColor = "#4F46E5"
-backgroundColor = "#F7F8FA"
-secondaryBackgroundColor = "#F1F4F9"
-textColor = "#0F172A"
-font = "sans serif"
+primaryColor = "#0f9e6e"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f2f7f4"
+textColor = "#0f1a14"
+linkColor = "#0a7350"
+baseRadius = "0.6rem"
+# Space Grotesk for headings, Inter for text, JetBrains Mono for code.
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "'Space Grotesk':https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap, sans-serif"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap, monospace"
 
 [server]
 # Mirror the API's 50 MB/request cap so Streamlit rejects oversized uploads

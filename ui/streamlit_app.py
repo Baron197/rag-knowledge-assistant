@@ -25,16 +25,17 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# Theme: a session-state flag drives light/dark, dark by default. The toggle (below
+# the nav) is bound to the same key, so flipping it reruns and re-injects the right
+# palette. Injected first, so no element (not even the spinner below) renders unstyled.
+st.session_state.setdefault("dark_mode", True)
+common.inject_theme("dark" if st.session_state.dark_mode else "light")
+
 # Single-process demo hosts (e.g. Streamlit Community Cloud) have no separate API
 # process, so boot one in-process here (keyless fake mode). A no-op wherever a real
 # API is already reachable (local dev / Docker / a VM) -- the normal thin-client
 # path is unchanged.
 demo_backend.ensure_local_backend()
-
-# Theme: a session-state flag drives light/dark. The toggle (below the nav) is
-# bound to the same key, so flipping it reruns and re-injects the right palette.
-st.session_state.setdefault("dark_mode", False)
-common.inject_theme("dark" if st.session_state.dark_mode else "light")
 
 # Guide is the public landing page; Ask/Analytics/Evaluation sit behind a password
 # gate (see common.require_auth, enabled by APP_PASSWORD).

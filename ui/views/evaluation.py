@@ -17,6 +17,7 @@ import html
 import json
 from datetime import datetime
 
+import altair as alt
 import common
 import pandas as pd
 import requests
@@ -45,6 +46,10 @@ def fmt(v, nd: int = 3) -> str:
 
 
 _REPORT_BRAND = "Knowledge Assistant"
+# The app's fonts (Space Grotesk / Inter / JetBrains Mono); system fonts if offline.
+_REPORT_FONTS = ("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700"
+                 "&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@600;700"
+                 "&display=swap")
 
 
 def build_html_report(run: dict) -> str:
@@ -100,35 +105,38 @@ def build_html_report(run: dict) -> str:
     rows = "".join(f"<tr><td>{esc(str(k))}</td><td>{esc(str(v))}</td></tr>" for k, v in summary.items())
     css = (
         "*{box-sizing:border-box}"
-        "body{font:14px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"
-        "color:#1e293b;max-width:900px;margin:24px auto;padding:0 20px}"
+        "body{font:14px/1.55 Inter,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"
+        "color:#0f1a14;max-width:900px;margin:24px auto;padding:0 20px}"
+        "h1,h2{font-family:'Space Grotesk',Inter,sans-serif}"
         "h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:26px 0 10px}"
-        ".sub{color:#64748b;font-size:12.5px;margin-bottom:16px}"
+        ".sub{color:#4d5f55;font:12.5px/1.6 'JetBrains Mono',monospace;margin-bottom:16px}"
         "table.summary{border-collapse:collapse;font-size:13px;margin:6px 0}"
-        "table.summary td{border:1px solid #e2e8f0;padding:4px 10px}"
-        "table.summary td:first-child{color:#475569}"
-        ".card{border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin:12px 0;"
-        "page-break-inside:avoid}"
+        "table.summary td{border:1px solid #dce7e1;padding:4px 10px}"
+        "table.summary td:first-child{color:#4d5f55;font-family:'JetBrains Mono',monospace;"
+        "font-size:12px}"
+        ".card{border:1px solid #dce7e1;background:#f6faf8;border-radius:10px;padding:14px 16px;"
+        "margin:12px 0;page-break-inside:avoid}"
         ".q{font-weight:600;font-size:15px;margin-bottom:8px}"
-        ".meta{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:#64748b;"
-        "align-items:center;margin-bottom:8px}"
+        ".meta{display:flex;flex-wrap:wrap;gap:10px;font:12px 'JetBrains Mono',monospace;"
+        "color:#4d5f55;align-items:center;margin-bottom:8px}"
         ".badge{font-weight:700;font-size:11px;border-radius:999px;padding:2px 9px}"
-        ".badge.pass{background:#dcfce7;color:#166534}.badge.fail{background:#fee2e2;color:#991b1b}"
-        ".badge.kind{background:#eef2ff;color:#3730a3}"
-        ".lbl{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#94a3b8;"
-        "margin:10px 0 3px;font-weight:600}"
-        ".ans{background:#f8fafc;border-left:3px solid #6366f1;border-radius:6px;padding:8px 12px;"
+        ".badge.pass{background:#e3f4ec;color:#0b7a50}.badge.fail{background:#fdecea;color:#b42318}"
+        ".badge.kind{background:#e6f0fa;color:#1d64a8}"
+        ".lbl{font:600 11px 'JetBrains Mono',monospace;text-transform:uppercase;"
+        "letter-spacing:.04em;color:#4d5f55;margin:10px 0 3px}"
+        ".ans{background:#ffffff;border-left:3px solid #0f9e6e;border-radius:6px;padding:8px 12px;"
         "white-space:pre-wrap}"
-        ".gt{background:#f8fafc;border-left:3px solid #10b981;border-radius:6px;padding:8px 12px;"
+        ".gt{background:#ffffff;border-left:3px solid #1d64a8;border-radius:6px;padding:8px 12px;"
         "white-space:pre-wrap}"
-        ".src{font-size:12.5px;color:#475569;margin-top:6px}"
-        "code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px}"
-        "@media print{body{margin:0}.card{border-color:#cbd5e1}}"
+        ".src{font-size:12.5px;color:#4d5f55;margin-top:6px}"
+        "code{font-family:'JetBrains Mono',monospace;background:#e9f2ed;padding:1px 5px;"
+        "border-radius:4px;font-size:12px}"
+        "@media print{body{margin:0}.card{border-color:#c5d6cc}}"
     )
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
         f"<title>{esc(_REPORT_BRAND)} — evaluation report</title>"
-        f"<style>{css}</style></head><body>"
+        f"<link rel='stylesheet' href='{_REPORT_FONTS}'><style>{css}</style></head><body>"
         f"<h1>{esc(_REPORT_BRAND)} — evaluation report</h1>"
         f"<div class='sub'>{prov_line}<br>Run: {esc(str(run.get('timestamp', run.get('_name', ''))))}"
         f" · {passed}/{len(per_q)} passed</div>"
@@ -256,7 +264,9 @@ if ragas:
 bar_df = pd.DataFrame([(n, float(v)) for n, v in bars if isinstance(v, (int, float))],
                       columns=["metric", "score"])
 if not bar_df.empty:
-    st.bar_chart(bar_df, x="metric", y="score", color="#4F46E5", height=260)
+    ink = common.chart_colors()
+    common.show_chart(alt.Chart(bar_df).mark_bar(color=ink["series"][0]).encode(
+        x=alt.X("metric:N"), y=alt.Y("score:Q"), tooltip=["metric:N", "score:Q"]), 260)
     st.caption("All scores are on a 0–1 scale (higher is better).")
 
 # --- A/B: vector vs hybrid ----------------------------------------------------
@@ -280,8 +290,12 @@ if compare_runs:
             if isinstance(d.get(key), (int, float)):
                 long.append({"metric": label, "mode": mode, "score": float(d[key])})
     if long:
-        st.bar_chart(pd.DataFrame(long), x="metric", y="score", color="mode",
-                     stack=False, height=260)
+        ink = common.chart_colors()
+        common.show_chart(alt.Chart(pd.DataFrame(long)).mark_bar().encode(
+            x=alt.X("metric:N"), y=alt.Y("score:Q"), xOffset="mode:N",
+            color=alt.Color("mode:N", scale=alt.Scale(domain=["vector", "hybrid"],
+                                                      range=ink["series"][:2])),
+            tooltip=["metric:N", "mode:N", "score:Q"]), 260)
     delta_rows = []
     for key, label in metric_names:
         v, h = vec.get(key), hyb.get(key)
@@ -367,7 +381,11 @@ trend_df = pd.DataFrame(trend)
 if not trend_df.empty:   # guard: an empty list has no "run" column to dropna on
     trend_df = trend_df.dropna(subset=["run"])
 if len(trend_df) >= 2:
-    st.line_chart(trend_df, x="run", y=sel, color="providers", height=260)
+    common.show_chart(alt.Chart(trend_df).mark_line(point=True).encode(
+        x=alt.X("run:T", title="run"), y=alt.Y(field=sel, type="quantitative", title=sel),
+        color=alt.Color("providers:N", scale=alt.Scale(range=common.chart_colors()["series"])),
+        tooltip=[alt.Tooltip("run:T"), alt.Tooltip(field=sel, type="quantitative"),
+                 alt.Tooltip("providers:N")]), 260)
     st.caption("Lines are split by provider tier (`llm/embedding`) so fake and real "
                "runs aren't blended into one misleading trend.")
 elif len(trend_df) == 1:

@@ -47,8 +47,8 @@ strip (latency split · cost · contexts · tokens), and the retrieved source pa
 | **Corpus** — browse exactly what the vector DB indexed | **Analytics** — per-query cost / latency / token dashboard |
 |:--:|:--:|
 | [![Corpus page](assets/screenshots/corpus.png)](assets/screenshots/corpus.png) | [![Analytics dashboard](assets/screenshots/analytics.png)](assets/screenshots/analytics.png) |
-| **Evaluation** — retrieval metrics + Ragas faithfulness/relevancy (real OpenAI run) | **Dark mode** — full light / dark theming |
-| [![Evaluation dashboard](assets/screenshots/evaluation.png)](assets/screenshots/evaluation.png) | [![Dark mode](assets/screenshots/ask-dark.png)](assets/screenshots/ask-dark.png) |
+| **Evaluation** — retrieval metrics + Ragas faithfulness/relevancy (real OpenAI run) | **Light mode** — dark is the default; one sidebar toggle switches the whole app |
+| [![Evaluation dashboard](assets/screenshots/evaluation.png)](assets/screenshots/evaluation.png) | [![Light mode](assets/screenshots/ask-light.png)](assets/screenshots/ask-light.png) |
 
 ---
 

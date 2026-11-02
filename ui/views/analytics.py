@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 
+import altair as alt
 import common
 import pandas as pd
 import requests
@@ -165,7 +166,10 @@ k6.metric("Refused", f"{f['refused'].mean() * 100:.0f}%")
 st.markdown("#### Cost over time")
 cost_ts = f[["ts", "cost_usd"]].copy()
 cost_ts["cumulative_cost_usd"] = cost_ts["cost_usd"].cumsum()
-st.area_chart(cost_ts, x="ts", y="cumulative_cost_usd", color="#4F46E5", height=240)
+ink = common.chart_colors()   # series colours for the current theme
+common.show_chart(alt.Chart(cost_ts).mark_area(opacity=0.7, color=ink["series"][0]).encode(
+    x=alt.X("ts", title="ts"), y=alt.Y("cumulative_cost_usd:Q"),
+    tooltip=["ts", "cumulative_cost_usd"]), 240)
 if f["cost_usd"].sum() == 0:
     st.caption("Cost is $0 on the fake / local providers — switch to OpenAI to see real spend.")
 
@@ -174,16 +178,16 @@ has_rewrite = bool((f["rewrite_ms"] > 0).any() or (f["rewrite_tok"] > 0).any())
 c_lat, c_tok = st.columns(2)
 with c_lat:
     st.markdown("#### Latency over time")
-    lat_cols, lat_colors = ["retrieval_ms", "generation_ms"], ["#9CB4FF", "#4F46E5"]
+    lat_cols, lat_colors = ["retrieval_ms", "generation_ms"], [ink["series"][1], ink["series"][0]]
     if has_rewrite:
-        lat_cols, lat_colors = ["rewrite_ms", *lat_cols], ["#C4B5FD", *lat_colors]
-    st.line_chart(f, x="ts", y=lat_cols, color=lat_colors, height=240)
+        lat_cols, lat_colors = ["rewrite_ms", *lat_cols], [ink["series"][2], *lat_colors]
+    common.show_chart(common.series_chart(f, "ts", lat_cols, lat_colors), 240)
 with c_tok:
     st.markdown("#### Token usage over time")
-    tok_cols, tok_colors = ["prompt_tok", "completion_tok"], ["#9CB4FF", "#4F46E5"]
+    tok_cols, tok_colors = ["prompt_tok", "completion_tok"], [ink["series"][1], ink["series"][0]]
     if (f["rewrite_tok"] > 0).any():
-        tok_cols, tok_colors = [*tok_cols, "rewrite_tok"], [*tok_colors, "#C4B5FD"]
-    st.area_chart(f, x="ts", y=tok_cols, color=tok_colors, height=240)
+        tok_cols, tok_colors = [*tok_cols, "rewrite_tok"], [*tok_colors, ink["series"][2]]
+    common.show_chart(common.series_chart(f, "ts", tok_cols, tok_colors, mark="area"), 240)
 
 # --- Distribution + document frequency ----------------------------------------
 c_dist, c_src = st.columns(2)
@@ -203,7 +207,10 @@ with c_dist:
             "latency (ms, ≥)": [round(float(iv.left), dec) for iv in hist.index],
             "queries": hist.to_numpy(),
         })
-        st.bar_chart(hist_df, x="latency (ms, ≥)", y="queries", color="#4F46E5", height=240)
+        common.show_chart(alt.Chart(hist_df).mark_bar(color=ink["series"][0]).encode(
+            x=alt.X(field="latency (ms, ≥)", type="ordinal", title="latency (ms, ≥)"),
+            y=alt.Y("queries:Q"), tooltip=[alt.Tooltip(field="latency (ms, ≥)", type="ordinal"),
+                                           "queries:Q"]), 240)
     else:
         st.caption(f"All queries share ~{lo:.0f} ms latency — no spread to bin.")
 with c_src:
@@ -214,14 +221,20 @@ with c_src:
     if counter:
         src_df = (pd.DataFrame(counter.items(), columns=["document", "queries"])
                   .sort_values("queries", ascending=False).head(15))
-        st.bar_chart(src_df, x="document", y="queries", color="#059669", height=240)
+        common.show_chart(alt.Chart(src_df).mark_bar(color=ink["series"][0]).encode(
+            x=alt.X("document:N"), y=alt.Y("queries:Q"),
+            tooltip=["document:N", "queries:Q"]), 240)
     else:
         st.caption("No sources recorded for the filtered queries.")
 
 # --- Relationship -------------------------------------------------------------
 st.markdown("#### Tokens vs latency")
 st.caption("Each point is a query; colour marks whether it was refused.")
-st.scatter_chart(f, x="tokens", y="latency_ms", color="refused", height=260)
+common.show_chart(alt.Chart(f[["tokens", "latency_ms", "refused"]]).mark_circle(size=60).encode(
+    x=alt.X("tokens:Q"), y=alt.Y("latency_ms:Q"),
+    color=alt.Color("refused:N", scale=alt.Scale(domain=[False, True],
+                                                range=[ink["series"][0], ink["warn"]])),
+    tooltip=["tokens:Q", "latency_ms:Q", "refused:N"]), 260)
 
 # --- Query log ----------------------------------------------------------------
 st.markdown("#### Query log")

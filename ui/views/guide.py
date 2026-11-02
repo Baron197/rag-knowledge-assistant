@@ -39,25 +39,26 @@ common.render_header()
 st.markdown(
     """
 <style>
-.gcard{ background:var(--surface); border:1px solid var(--border); border-radius:10px;
+.stApp .gcard{ background:var(--surface); border:1px solid var(--border); border-radius:10px;
   padding:11px 14px; margin:8px 0; }
-.gcard-h{ font-weight:700; color:var(--ink); font-size:14px; display:flex; align-items:center;
+.stApp .gcard-h{ font-weight:700; color:var(--ink); font-size:14px; display:flex; align-items:center;
   gap:8px; flex-wrap:wrap; }
-.gcard-b{ color:var(--body); font-size:13px; margin-top:4px; line-height:1.55; }
-.gcard-b code{ font-family:var(--mono); font-size:12px; background:var(--surface-2);
+.stApp .gcard-b{ color:var(--body); font-size:13px; margin-top:4px; line-height:1.55; }
+.stApp .gcard-b code{ font-family:var(--mono); font-size:12px; background:var(--surface-2);
   padding:1px 5px; border-radius:5px; }
-.gtag{ font:600 10px var(--mono); text-transform:uppercase; letter-spacing:.03em;
+.stApp .gtag{ font:600 10px var(--mono); text-transform:uppercase; letter-spacing:.03em;
   padding:2px 8px; border-radius:999px; white-space:nowrap; }
-.gtag.up{ background:var(--success-bg); color:var(--success); }
-.gtag.down{ background:var(--cite-bg); color:var(--primary); }
-.gtag.info{ background:var(--surface-2); color:var(--body); border:1px solid var(--border); }
-.step{ display:flex; gap:12px; margin:12px 0; align-items:flex-start; }
-.step .n{ flex:none; width:26px; height:26px; border-radius:50%; background:var(--primary);
-  color:#fff; font:700 12px var(--mono); display:flex; align-items:center; justify-content:center; }
-.step .t{ color:var(--body); font-size:13.5px; line-height:1.5; padding-top:2px; }
-.step .t b{ color:var(--ink); }
-.ann{ color:var(--muted); font-size:12px; margin:2px 0 14px; padding-left:2px; }
-.ann b{ color:var(--body); }
+.stApp .gtag.up{ background:var(--success-bg); color:var(--success); }
+.stApp .gtag.down{ background:var(--cite-bg); color:var(--primary); }
+.stApp .gtag.info{ background:var(--surface-2); color:var(--body); border:1px solid var(--border); }
+.stApp .step{ display:flex; gap:12px; margin:12px 0; align-items:flex-start; }
+.stApp .step .n{ flex:none; width:26px; height:26px; border-radius:50%;
+  background:linear-gradient(135deg, var(--accent), var(--accent-2));
+  color:#04140D; font:700 12px var(--mono); display:flex; align-items:center; justify-content:center; }
+.stApp .step .t{ color:var(--body); font-size:13.5px; line-height:1.5; padding-top:2px; }
+.stApp .step .t b{ color:var(--ink); }
+.stApp .ann{ color:var(--muted); font-size:12px; margin:2px 0 14px; padding-left:2px; }
+.stApp .ann b{ color:var(--body); }
 </style>
 """,
     unsafe_allow_html=True)

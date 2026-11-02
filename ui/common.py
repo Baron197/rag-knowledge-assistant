@@ -3,8 +3,11 @@ helpers used by every page. No RAG logic -- every call is HTTP to the FastAPI
 service (UI -> API -> pipeline).
 
 Theming: the UI is driven by CSS variables, so light/dark is a matter of swapping
-one variable block (plus a few overrides for Streamlit's own chrome in dark mode).
-`inject_theme(mode)` is called once per run by the router.
+one variable block (plus overrides for Streamlit's own chrome in dark mode, the
+default). `.streamlit/config.toml` holds the light palette and the fonts (Space
+Grotesk headings, Inter text, JetBrains Mono for the "code" look); dark is layered
+on top here. `inject_theme(mode)` is called once per run by the router, as the
+page's first element.
 """
 from __future__ import annotations
 
@@ -12,6 +15,7 @@ import hmac
 import html
 import os
 
+import altair as alt
 import requests
 import streamlit as st
 
@@ -31,10 +35,10 @@ MAX_REQUEST_BYTES = 50 * 1024 * 1024   # whole-request cap (mirrors the API)
 REQUEST_TIMEOUT = 120                  # seconds for a /query call
 
 # Monochrome brand logomark: an "indexed cloud" (a cloud carrying two
-# retrieved-doc index lines). currentColor -> inherits the wrapper's --body tone
-# so it stays neutral and adapts to light/dark.
+# retrieved-doc index lines). currentColor -> inherits the wrapper's colour (the
+# banner draws it in the accent green).
 BRAND_MARK = (
-    '<span style="color:var(--body)"><svg width="20" height="20" viewBox="0 0 24 24" '
+    '<span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" '
     'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" '
     'stroke-linejoin="round" style="flex:none;vertical-align:-3px;margin-right:8px">'
     '<path d="M7 17.5h9a3.6 3.6 0 0 0 .5-7.16 4.8 4.8 0 0 0-9.2-1.2A3.35 3.35 0 0 0 7 17.5Z"/>'
@@ -60,26 +64,35 @@ ERR_ICON = (
 )
 
 # --- Theme palettes (only these change between light and dark) ----------------
+# Every text colour clears WCAG AA (4.5:1) on each surface it is drawn on, in both
+# themes. The accent green #14bb83 is only 2.5:1 on white, so light mode never uses
+# it for text: --primary (green as text) is #0a7350 there.
 _LIGHT_VARS = """
 :root{
-  --bg:#F7F8FA; --surface:#FFFFFF; --surface-2:#F8FAFC; --sidebar-bg:#F1F4F9; --border:#E2E8F0;
-  --ink:#0F172A; --body:#475569; --muted:#94A3B8; --primary:#4F46E5;
-  --cite-bg:#EEF0FF; --success:#059669; --success-bg:#ECFDF5;
-  --warn:#B45309; --warn-bg:#FFFBEB; --cache:#7A5CFF; --cache-bg:#F3F0FF;
-  --danger:#DC2626; --danger-bg:#FEF2F2; --seg-retr:#9CB4FF; --seg-gen:#4F46E5;
-  --seg-rw:#C4B5FD;
-  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --bg:#FFFFFF; --surface:#F6FAF8; --surface-2:#F2F7F4; --sidebar-bg:#F2F7F4; --border:#DCE7E1;
+  --code-bg:#E9F2ED; --ink:#0F1A14; --body:#4D5F55; --muted:#4D5F55;
+  --primary:#0A7350; --link:#0A7350; --accent:#14BB83; --accent-2:#62E1B0;
+  --cite-bg:#E3F4EC; --success:#0B7A50; --success-bg:#E3F4EC;
+  --warn:#A3540B; --warn-bg:#FDF1E3; --cache:#1D64A8; --cache-bg:#E6F0FA;
+  --danger:#B42318; --danger-bg:#FDECEA; --info:#1D64A8;
+  --seg-retr:#1D64A8; --seg-gen:#0A7350; --seg-rw:#A3540B;
+  --th-bg:#0F5C40; --th-fg:#FFFFFF;
+  --font-head:'Space Grotesk',sans-serif; --font-body:'Inter',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
 }
 """
 _DARK_VARS = """
 :root{
-  --bg:#0E1420; --surface:#182234; --surface-2:#131C2B; --sidebar-bg:#0B111C; --border:#2A3852;
-  --ink:#EAF0F9; --body:#A9B6CA; --muted:#8B98AE; --primary:#8E97FF;
-  --cite-bg:#2A2F5C; --success:#34D399; --success-bg:#0F2A20;
-  --warn:#FBBF24; --warn-bg:#2C2410; --cache:#B9A6FF; --cache-bg:#241E3F;
-  --danger:#F87171; --danger-bg:#2C1616; --seg-retr:#4E5C93; --seg-gen:#8E97FF;
-  --seg-rw:#6D5BB5;
-  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --bg:#060807; --surface:#0E110F; --surface-2:#121714; --sidebar-bg:#0A0D0B; --border:#1F2823;
+  --code-bg:#121714; --ink:#E8F0EB; --body:#8A9B90; --muted:#8A9B90;
+  --primary:#5EDFAE; --link:#5EDFAE; --accent:#14BB83; --accent-2:#62E1B0;
+  --cite-bg:#12382A; --success:#5EDFAE; --success-bg:#0F2A20;
+  --warn:#F0A04B; --warn-bg:#2A1D0E; --cache:#7CC4F0; --cache-bg:#0F2433;
+  --danger:#FF7B72; --danger-bg:#2C1614; --info:#7CC4F0;
+  --seg-retr:#7CC4F0; --seg-gen:#14BB83; --seg-rw:#F0A04B;
+  --th-bg:#12382A; --th-fg:#E8F0EB;
+  --font-head:'Space Grotesk',sans-serif; --font-body:'Inter',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
 }
 """
 
@@ -100,182 +113,283 @@ html, body{ background:var(--bg); }
 [data-testid="stSidebar"] [data-testid="stMetricLabel"] p{ font-size:11.5px; }
 """
 
+# --- Type, links and Streamlit widgets drawn in the accent (both themes) ------
+_TYPE = """
+/* Space Grotesk: headings and big numbers. Inter (config.toml) is the body text. */
+.stApp :is(h1,h2,h3,h4,h5,h6){ font-family:var(--font-head); }
+.stApp [data-testid="stMetricValue"], .tile .val{ font-family:var(--font-head); }
+/* Space Grotesk runs wider than the old font: keep values like "$0.0000" from
+   truncating in the six-up KPI rows. (The sidebar's metrics are sized in _STRUCT.) */
+[data-testid="stMain"] [data-testid="stMetricValue"]{ font-size:1.5rem; }
+/* JetBrains Mono, the "code" look: buttons, page links, tabs, small labels,
+   captions and code. The example-question chips read as sentences, so they keep
+   Inter. Never set a font on nav/tab spans: that turns Material icons into words. */
+.stApp [data-testid^="stBaseButton"] p, [data-testid="stSidebarNavLink"] p,
+.stApp [data-baseweb="tab"] p, .stApp [data-testid="stTab"] p,
+.stApp [data-testid="stMetricLabel"] p, [data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p, .stApp code{ font-family:var(--mono); }
+.stApp [class*="st-key-chip_"] button p{ font-family:var(--font-body); }
+/* Links and code */
+.stApp [data-testid="stMarkdownContainer"] a, .stApp [data-testid="stCaptionContainer"] a{
+  color:var(--link) !important; }
+.stApp code{ background:var(--code-bg); color:var(--ink); }
+/* Captions and slider ticks are the text colour at 60% opacity: too faint. */
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p,
+[data-testid="stCaptionContainer"] strong, [data-testid="stSliderTickBar"] *{
+  color:var(--muted) !important; opacity:1 !important; }
+[data-testid="stTooltipIcon"] svg{ stroke:var(--muted) !important; }
+/* Markdown tables: the green header band. */
+.stApp [data-testid="stMarkdownContainer"] th{ background:var(--th-bg); color:var(--th-fg); }
+.stApp [data-testid="stMarkdownContainer"] :is(td,th){ border-color:var(--border) !important; }
+/* Text Streamlit draws in primaryColor (the selected tab, a slider's value) is too
+   light to read in light mode: draw it in the green-as-text shade. */
+.stApp [data-testid="stSliderThumbValue"], .stApp [data-testid="stSliderThumbValue"] p{
+  color:var(--primary) !important; }
+.stApp [data-baseweb="tab"][aria-selected="true"], .stApp [data-baseweb="tab"][aria-selected="true"] p,
+.stApp [data-testid="stTab"][aria-selected="true"], .stApp [data-testid="stTab"][aria-selected="true"] p{
+  color:var(--primary) !important; }
+/* Primary buttons: the green gradient with dark text, in both themes. */
+.stApp [data-testid^="stBaseButton-primary"]{ border:none; color:#04140D;
+  background:linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%); }
+.stApp [data-testid^="stBaseButton-primary"] p{ color:#04140D !important; font-weight:600; }
+.stApp [data-testid^="stBaseButton-primary"]:hover{ filter:brightness(1.06);
+  box-shadow:0 0 18px rgba(20,187,131,0.35); border:none; color:#04140D; }
+.stApp [data-testid^="stBaseButton-primary"]:disabled{ opacity:0.45; filter:none;
+  box-shadow:none; cursor:not-allowed; }
+"""
+
 # --- Component styles (all colours via the variables above) -------------------
 _COMPONENTS = """
-.apphead{ display:flex; align-items:center; justify-content:space-between;
-  flex-wrap:wrap; gap:10px; }
-.brand{ font-size:22px; font-weight:700; color:var(--ink); letter-spacing:-.01em; }
-.tagline{ color:var(--body); font-size:13px; margin:2px 0 12px; }
-.pills{ display:flex; flex-wrap:wrap; gap:6px; }
-.pill{ font:600 12px var(--mono); background:var(--surface); border:1px solid var(--border);
-  border-radius:999px; padding:3px 10px; color:var(--body); }
-.dot{ height:8px; width:8px; border-radius:50%; display:inline-block; margin-right:6px;
-  vertical-align:middle; }
-.dot.ok{ background:var(--success); } .dot.off{ background:var(--danger); }
+/* The banner: a terminal window, dark in BOTH themes. */
+.stApp .hero-term{ background:#0A0D0B; border:1px solid #1C2620; border-radius:14px;
+  margin:0 0 18px; overflow:hidden;
+  box-shadow:0 0 0 1px rgba(20,187,131,0.08), 0 10px 36px rgba(20,187,131,0.10); }
+.stApp .hero-term .bar{ display:flex; align-items:center; gap:7px; padding:9px 14px;
+  background:#0F1311; border-bottom:1px solid #1C2620; }
+.stApp .hero-term .bar i{ width:10px; height:10px; border-radius:50%; background:#2F3833; }
+.stApp .hero-term .bar span{ margin-left:auto; font:500 11.5px var(--mono); color:#8A9B90; }
+.stApp .hero-term .body{ padding:14px 22px 18px; }
+.stApp .hero-term .cmd{ font:12.5px var(--mono); color:#8A9B90; margin-bottom:6px; }
+.stApp .hero-term .cmd b{ color:#5EDFAE; font-weight:500; }
+.stApp .hero-term .title{ font:700 26px/1.2 var(--font-head); color:#E8F0EB; letter-spacing:-.01em;
+  display:flex; align-items:center; margin:0 0 6px; }
+.stApp .hero-term .title .mark{ color:#5EDFAE; display:inline-flex; }
+.stApp .hero-term .title em{ font-style:normal;
+  background:linear-gradient(90deg, #14BB83, #62E1B0);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.stApp .hero-term .sub{ color:#A3B3A9; font-size:13.5px; line-height:1.55; margin:0; }
+.stApp .hero-term .pills{ margin-top:12px; }
+.stApp .hero-term .pill{ background:#0E110F; border-color:#1F2823; color:#A3B3A9; }
+.stApp .hero-term .dot.ok{ background:#5EDFAE; } .stApp .hero-term .dot.off{ background:#FF7B72; }
 
-.cite{ background:var(--cite-bg); color:var(--primary); font-weight:600;
+.stApp .pills{ display:flex; flex-wrap:wrap; gap:6px; }
+.stApp .pill{ font:600 12px var(--mono); background:var(--surface); border:1px solid var(--border);
+  border-radius:999px; padding:3px 10px; color:var(--body); }
+.stApp .dot{ height:8px; width:8px; border-radius:50%; display:inline-block; margin-right:6px;
+  vertical-align:middle; }
+.stApp .dot.ok{ background:var(--success); } .stApp .dot.off{ background:var(--danger); }
+
+.stApp .cite{ background:var(--cite-bg); color:var(--primary); font-weight:600;
   border-radius:6px; padding:0 5px; font-size:.82em; }
 
-.badges{ margin:8px 0 2px; }
-.badge{ display:inline-flex; align-items:center; gap:4px; font:600 12px var(--mono);
+.stApp .badges{ margin:8px 0 2px; }
+.stApp .badge{ display:inline-flex; align-items:center; gap:4px; font:600 12px var(--mono);
   border-radius:999px; padding:2px 10px; margin-right:6px; }
-.badge.mode{ background:var(--surface-2); color:var(--body); border:1px solid var(--border); }
-.badge.cache{ background:var(--cache-bg); color:var(--cache); }
-.badge.refuse{ background:var(--warn-bg); color:var(--warn); }
-.badge.err{ background:var(--danger-bg); color:var(--danger); }
-.rewrite{ font:12px/1.4 var(--mono); color:var(--muted); margin:4px 0 2px; }
+.stApp .badge.mode{ background:var(--surface-2); color:var(--body); border:1px solid var(--border); }
+.stApp .badge.cache{ background:var(--cache-bg); color:var(--cache); }
+.stApp .badge.refuse{ background:var(--warn-bg); color:var(--warn); }
+.stApp .badge.err{ background:var(--danger-bg); color:var(--danger); }
+.stApp .rewrite{ font:12px/1.4 var(--mono); color:var(--muted); margin:4px 0 2px; }
 
-.telemetry{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 2px; }
-.tile{ background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+.stApp .telemetry{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 2px; }
+.stApp .tile{ background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
   padding:6px 11px; min-width:82px; }
-.tile .lab{ font:600 11px/1.4 var(--mono); text-transform:uppercase; letter-spacing:.04em;
+.stApp .tile .lab{ font:600 11px/1.4 var(--mono); text-transform:uppercase; letter-spacing:.04em;
   color:var(--muted); }
-.tile .val{ font:16px/1.4 var(--mono); color:var(--ink); }
-.tile .sub{ font:11px/1.3 var(--mono); color:var(--muted); }
-.latbar{ height:6px; border-radius:999px; overflow:hidden; display:flex;
+.stApp .tile .val{ font-size:16px; line-height:1.4; font-weight:600; color:var(--ink); }
+.stApp .tile .sub{ font:11px/1.3 var(--mono); color:var(--muted); }
+.stApp .latbar{ height:6px; border-radius:999px; overflow:hidden; display:flex;
   background:var(--border); width:100%; margin-top:6px; }
-.latbar .r{ background:var(--seg-retr); } .latbar .g{ background:var(--seg-gen); }
-.latbar .w{ background:var(--seg-rw); }
+.stApp .latbar .r{ background:var(--seg-retr); } .stApp .latbar .g{ background:var(--seg-gen); }
+.stApp .latbar .w{ background:var(--seg-rw); }
 
-.srccard{ border-left:3px solid var(--primary); background:var(--surface-2);
+.stApp .srccard{ border-left:3px solid var(--accent); background:var(--surface-2);
   border-radius:8px; padding:8px 12px; margin:6px 0; }
-.srccard .hd{ font:600 13px var(--mono); color:var(--ink); }
-.srccard .snip{ font-size:12.5px; color:var(--body); margin-top:3px; }
+.stApp .srccard .hd{ font:600 13px var(--mono); color:var(--ink); }
+.stApp .srccard .snip{ font-size:12.5px; color:var(--body); margin-top:3px; }
 
-.panel{ background:var(--surface); border:1px solid var(--border); border-radius:14px;
+.stApp .panel{ background:var(--surface); border:1px solid var(--border); border-radius:14px;
   padding:22px 24px; margin-top:8px; }
-.panel.err{ border-color:var(--danger); background:var(--danger-bg); }
-.panel h3{ margin:0 0 6px; font-size:17px; color:var(--ink); }
-.panel p{ color:var(--body); font-size:13.5px; margin:4px 0; }
-.panel ol{ color:var(--body); font-size:13.5px; margin:8px 0 0 18px; }
-.panel .mono{ font-family:var(--mono); font-size:12.5px; color:var(--body); }
+.stApp .panel.err{ border-color:var(--danger); background:var(--danger-bg); }
+.stApp .panel h3{ margin:0 0 6px; font-size:17px; color:var(--ink); }
+.stApp .panel p{ color:var(--body); font-size:13.5px; margin:4px 0; }
+.stApp .panel ol{ color:var(--body); font-size:13.5px; margin:8px 0 0 18px; }
+.stApp .panel .mono{ font-family:var(--mono); font-size:12.5px; color:var(--body); }
 
-.hero{ text-align:center; padding:26px 8px 10px; }
-.hero h2{ font-size:20px; color:var(--ink); margin:0 0 6px; }
-.hero p{ color:var(--body); font-size:13.5px; margin:0 auto; max-width:520px; }
-.hero .lbl{ font:600 11px var(--mono); text-transform:uppercase; letter-spacing:.06em;
+.stApp .hero{ text-align:center; padding:26px 8px 10px; }
+.stApp .hero h2{ font-size:20px; color:var(--ink); margin:0 0 6px; }
+.stApp .hero p{ color:var(--body); font-size:13.5px; margin:0 auto; max-width:520px; }
+.stApp .hero .lbl{ font:600 11px var(--mono); text-transform:uppercase; letter-spacing:.06em;
   color:var(--muted); margin:18px 0 2px; }
 
-.sgroup{ font:700 11px var(--mono); text-transform:uppercase; letter-spacing:.06em;
+.stApp .sgroup{ font:700 11px var(--mono); text-transform:uppercase; letter-spacing:.06em;
   color:var(--muted); margin:2px 0 4px; }
 """
 
 # --- Dark-mode overrides for Streamlit's own chrome (only in dark) ------------
-# Streamlit widgets/charts/dataframes follow the config theme (light), so in dark
-# mode we override the chrome here. Charts + dataframes can't be CSS-themed, so
-# they're rendered as clean light "cards" on the dark page (a common pattern).
+# Streamlit's widgets follow the config theme (light), so in dark mode they are
+# restyled here. Charts are drawn per theme (see chart_theme); dataframes draw on a
+# canvas CSS can't recolour, so they are inverted (the same hues, darker).
 _DARK_CHROME = """
+/* Near-black, with a faint green glow at the top. */
+.stApp{ background:radial-gradient(ellipse 70% 320px at 50% 0, rgba(20,187,131,0.09), transparent),
+  var(--bg) !important; }
+[data-testid="stAppViewContainer"], [data-testid="stMain"]{ background:transparent !important; }
+section[data-testid="stSidebar"]{ background:var(--sidebar-bg); border-right:1px solid var(--border); }
 .stApp, .stApp p, .stApp li, .stApp label, .stApp span, .stApp div,
 [data-testid="stMarkdownContainer"], .stMarkdown{ color:var(--ink); }
 .stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp h5{ color:var(--ink) !important; }
-[data-testid="stCaptionContainer"]{ color:var(--muted) !important; }
 [data-testid="stMetricValue"]{ color:var(--ink) !important; }
 [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] *{ color:var(--body) !important; }
 [data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] *{ color:var(--body) !important; }
+[data-testid="stHeader"] button, [data-testid="stHeader"] svg{ color:var(--ink); }
+/* 1.66+ keyboard "Skip to main content" link (shown on focus). */
+[data-testid="stSkipToContent"]{ background:var(--surface) !important; color:var(--ink) !important;
+  border:1px solid var(--accent) !important; }
+/* Material icons hard-code the light theme's colour on every glyph. */
+.stApp [data-testid="stIconMaterial"]{ color:var(--ink) !important; }
 
-/* Inputs, selects, textareas, chat input */
+/* Inputs, selects, textareas, number inputs, chat input */
 [data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="textarea"],
+[data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"],
 [data-baseweb="select"] > div{ background:var(--surface) !important; border-color:var(--border) !important; }
 input, textarea{ background:var(--surface) !important; color:var(--ink) !important;
-  caret-color:var(--ink) !important; }
-[data-testid="stChatInput"], [data-testid="stChatInput"] textarea{
+  -webkit-text-fill-color:var(--ink); caret-color:var(--ink) !important; }
+[data-testid="stNumberInputStepDown"], [data-testid="stNumberInputStepUp"]{
   background:var(--surface) !important; color:var(--ink) !important; }
 [data-baseweb="select"] *{ color:var(--ink) !important; }
-/* Placeholder text: Streamlit leaves it at the light-mode ink colour (dark navy),
-   which is invisible on the dark surface. -webkit-text-fill-color also needed. */
+/* 1.66+ draws the select as a react-aria ComboBox (no baseweb wrapper). */
+[data-testid="stSelectbox"] [class*="ComboBox"] > div{ background:var(--surface) !important;
+  border-color:var(--border) !important; }
+/* Radio buttons: an unselected circle is drawn on the light panel colour. */
+[data-testid="stRadioOption"]:has(input:not(:checked)) > div > div:first-child{
+  background:var(--surface) !important; border-color:var(--muted) !important; }
+/* ...and in older Streamlit (baseweb radios). */
+[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:not(:checked)) > div:first-child,
+[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:not(:checked)) > div:first-child > div{
+  background:var(--surface) !important; border-color:var(--muted) !important; }
+/* The chart/dataframe hover toolbar (fullscreen, download). */
+[data-testid="stElementToolbar"], [data-testid="stElementToolbarButtonContainer"],
+[data-testid="stElementToolbarButton"]{ background:var(--surface) !important; }
+[data-testid="stElementToolbar"] button, [data-testid="stElementToolbar"] svg{
+  color:var(--ink) !important; fill:var(--ink) !important; }
+/* Chart hover tooltips (Vega). */
+#vg-tooltip-element{ background:var(--surface) !important; color:var(--ink) !important;
+  border:1px solid var(--border) !important; }
+#vg-tooltip-element td.key{ color:var(--muted) !important; }
 input::placeholder, textarea::placeholder{
   color:var(--muted) !important; -webkit-text-fill-color:var(--muted) !important; opacity:1 !important; }
 
-/* Buttons (secondary) + download button */
-.stButton > button, .stDownloadButton > button,
-[data-testid="stFileUploaderDropzone"] button, [data-testid="stBaseButton-secondary"]{
-  background:var(--surface) !important; color:var(--ink) !important; border-color:var(--border) !important; }
-.stButton > button:hover, .stDownloadButton > button:hover,
-[data-testid="stFileUploaderDropzone"] button:hover{
-  border-color:var(--primary) !important; color:var(--primary) !important; }
+/* Secondary buttons + download button: card surface; the border turns green on hover.
+   The primary button keeps its gradient. */
+.stApp [data-testid="stBaseButton-secondary"], .stDownloadButton > button,
+[data-testid="stFileUploaderDropzone"] button{
+  background:var(--surface) !important; color:var(--ink) !important; border:1px solid var(--border) !important; }
+.stApp [data-testid="stBaseButton-secondary"] p, .stDownloadButton > button p{ color:var(--ink) !important; }
+.stApp [data-testid="stBaseButton-secondary"]:hover, .stDownloadButton > button:hover,
+[data-testid="stFileUploaderDropzone"] button:hover{ border-color:var(--accent) !important; }
+.stApp [data-testid="stBaseButton-secondary"]:hover p, .stDownloadButton > button:hover p{
+  color:var(--primary) !important; }
 
-/* The pinned bottom bar + the chat-input box (Streamlit renders these on the
-   light secondary surface; theme them to the dark page/surface). */
+/* The pinned bottom bar + the chat-input box. */
 [data-testid="stBottom"] > div{ background:var(--bg) !important; }
 [data-testid="stChatInput"], [data-testid="stChatInput"] div{ background:var(--surface) !important; }
 [data-testid="stChatInput"] textarea{ background:var(--surface) !important; color:var(--ink) !important; }
 
-/* Inline `code` in markdown/captions/expander headers (was on a light chip). */
-.stMarkdown code, [data-testid="stCaptionContainer"] code,
-[data-testid="stExpander"] summary code{
-  background:var(--surface-2) !important; color:var(--body) !important; }
+/* Inline code */
+.stApp code{ background:var(--code-bg) !important; color:var(--primary) !important; }
 
-/* Bordered containers, expanders, chat bubbles, uploader */
+/* Bordered containers, expanders, chat bubbles, uploader, forms */
 [data-testid="stVerticalBlockBorderWrapper"]{ border-color:var(--border) !important; }
-[data-testid="stExpander"], [data-testid="stExpander"] details, [data-testid="stExpander"] summary{
+[data-testid="stExpander"], [data-testid="stExpander"] details{
   background:var(--surface) !important; border-color:var(--border) !important; }
+[data-testid="stExpander"] summary{ background-color:transparent !important; }
+[data-testid="stExpander"] summary:hover{ background-color:rgba(20,187,131,0.10) !important; }
 [data-testid="stExpander"] summary, [data-testid="stExpander"] summary *{ color:var(--ink) !important; }
 [data-testid="stChatMessage"]{ background:var(--surface) !important; }
-/* Chat avatars: the icon sat on a white box (testid is stChatMessageAvatarCustom
-   for :material/...: avatars, so match the prefix). Theme it to the surface. */
-[data-testid^="stChatMessageAvatar"]{ background:var(--surface) !important;
+[data-testid^="stChatMessageAvatar"]{ background:var(--surface-2) !important;
   border:1px solid var(--border) !important; }
 [data-testid^="stChatMessageAvatar"], [data-testid^="stChatMessageAvatar"] *{
-  color:var(--body) !important; fill:var(--body) !important; }
+  color:var(--primary) !important; fill:var(--primary) !important; }
 [data-testid="stForm"]{ background:var(--surface) !important; border-color:var(--border) !important; }
 [data-testid="stFileUploaderDropzone"]{ background:var(--surface-2) !important; }
+[data-testid="stFileUploaderFile"]{ background:var(--surface) !important;
+  border:1px solid var(--border) !important; border-radius:8px !important; }
 hr{ border-color:var(--border) !important; }
 
-/* Tabs + sidebar nav links */
-[data-baseweb="tab"]{ color:var(--body) !important; }
-[data-baseweb="tab"][aria-selected="true"]{ color:var(--primary) !important; }
-[data-testid="stSidebarNav"] a span{ color:var(--body) !important; }
+/* Tabs */
+.stApp [data-baseweb="tab"], .stApp [data-testid="stTab"]{ color:var(--muted); }
+.stApp [data-baseweb="tab-border"]{ background-color:var(--border) !important; }
+/* The tab bar's overflow arrows fade into the light theme's white. */
+.stApp [data-testid="stTabsScrollRight"]{
+  background-image:linear-gradient(to right, rgba(6,8,7,0), var(--bg) 40%) !important; }
+.stApp [data-testid="stTabsScrollLeft"]{
+  background-image:linear-gradient(to left, rgba(6,8,7,0), var(--bg) 40%) !important; }
+.stApp [data-testid^="stTabsScroll"] svg{ color:var(--ink) !important; fill:var(--ink) !important; }
 
-/* Charts + dataframes: keep them as readable light cards on the dark page. */
-[data-testid="stVegaLiteChart"], [data-testid="stDataFrame"], [data-testid="stTable"]{
-  background:#FFFFFF; border:1px solid var(--border); border-radius:10px; padding:6px; }
+/* Alerts (st.info / warning / error / success) draw on light-theme tints. */
+[data-testid="stAlertContainer"]{ background:var(--surface-2) !important; }
+[data-testid="stAlertContentInfo"], [data-testid="stAlertContentInfo"] *{ color:var(--info) !important; }
+[data-testid="stAlertContentWarning"], [data-testid="stAlertContentWarning"] *{ color:var(--warn) !important; }
+[data-testid="stAlertContentError"], [data-testid="stAlertContentError"] *{ color:var(--danger) !important; }
+[data-testid="stAlertContentSuccess"], [data-testid="stAlertContentSuccess"] *{ color:var(--success) !important; }
+[data-testid="stAlertContainer"] code{ color:var(--ink) !important; }
 
-/* ---- Portal overlays + light-theme leftovers (all verified in dark mode) ---- */
+/* Spinner, progress bar */
+.stApp [data-testid="stSpinnerIcon"]{ border-color:var(--border) !important;
+  border-top-color:var(--ink) !important; }
+.stApp [data-testid="stProgressBarTrack"]{ background-color:var(--border) !important; }
 
-/* Selectbox dropdown menu: baseweb portals it OUTSIDE .stApp, where it keeps
-   Streamlit's light base theme (renders as a #F7F8FA panel). Target unscoped. */
+/* Dataframes draw on a canvas in the light theme's colours: invert them (hues kept). */
+[data-testid="stDataFrame"]{ filter:invert(0.92) hue-rotate(180deg); }
+
+/* ---- Portal overlays (rendered outside .stApp, on the light base theme) ---- */
 [data-testid="stSelectboxVirtualDropdown"],
 [data-baseweb="popover"] [role="listbox"]{
   background:var(--surface) !important; border:1px solid var(--border) !important; }
-/* Option TEXT: the virtualised dropdown's options are NOT under [data-baseweb="popover"],
-   so also colour everything inside stSelectboxVirtualDropdown -- else the option labels
-   keep the light base theme's dark ink and vanish on the dark panel. */
-[data-baseweb="popover"] [role="option"],
-[data-baseweb="popover"] [role="option"] *,
-[data-testid="stSelectboxVirtualDropdown"],
-[data-testid="stSelectboxVirtualDropdown"] *{ color:var(--ink) !important; }
+[data-baseweb="popover"] [role="option"], [data-baseweb="popover"] [role="option"] *,
+[data-testid="stSelectboxVirtualDropdown"], [data-testid="stSelectboxVirtualDropdown"] *{
+  color:var(--ink) !important; }
+/* The dropdown's own panel (1.58 wraps the listbox in light divs). */
+[data-baseweb="popover"], [data-baseweb="popover"] div, [data-baseweb="popover"] ul{
+  background-color:var(--surface) !important; }
+[data-testid="stSelectboxVirtualDropdown"] button{ background:transparent !important; }
 [data-baseweb="popover"] [role="option"]{ background:var(--surface) !important; }
 [data-baseweb="popover"] [role="option"]:hover,
 [data-baseweb="popover"] [role="option"][aria-selected="true"],
 [data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover,
 [data-testid="stSelectboxVirtualDropdown"] [role="option"][aria-selected="true"]{
   background:var(--surface-2) !important; }
-
-/* Help tooltips: also portalled outside .stApp on the light base theme. */
-[data-testid="stTooltipContent"]{
-  background:var(--surface) !important; border:1px solid var(--border) !important; }
-[data-testid="stTooltipContent"], [data-testid="stTooltipContent"] *{ color:var(--ink) !important; }
-
-/* st.toast pop-ups: light box on the light base theme -> dark surface. */
+[data-baseweb="tooltip"] div, [data-testid="stTooltipContent"]{
+  background-color:var(--surface) !important; border-color:var(--border) !important; }
+[data-baseweb="tooltip"] div, [data-testid="stTooltipContent"], [data-testid="stTooltipContent"] *{
+  color:var(--ink) !important; }
 [data-testid="stToast"]{ background:var(--surface) !important; border:1px solid var(--border) !important; }
 [data-testid="stToast"], [data-testid="stToast"] *{ color:var(--ink) !important; }
-
-/* st.code(...) blocks (used here for plain error text): light chip -> dark surface. */
-[data-testid="stCode"]{ background:var(--surface-2) !important; border:1px solid var(--border) !important;
+/* st.code(...) blocks */
+[data-testid="stCode"]{ background:var(--code-bg) !important; border:1px solid var(--border) !important;
   border-radius:8px !important; }
 [data-testid="stCode"] pre, [data-testid="stCode"] code, [data-testid="stCode"] span{
   background:transparent !important; color:var(--ink) !important; }
-
-/* file_uploader per-file chip (shown after a file is chosen). */
-[data-testid="stFileUploaderFile"]{ background:var(--surface) !important;
-  border:1px solid var(--border) !important; border-radius:8px !important; }
+/* The JSON viewer has no dark palette: invert it, keeping the hues. */
+[data-testid="stJson"]{ filter:invert(0.9) hue-rotate(180deg); }
 
 /* Chrome autofill repaints the field near-white with dark text; force it back. */
 input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus{
   -webkit-text-fill-color:var(--ink) !important; caret-color:var(--ink) !important;
   -webkit-box-shadow:0 0 0 1000px var(--surface) inset !important; }
 
-/* Dark scrollbars (Chromium): the light base theme keeps a light default bar. */
+/* Dark scrollbars (Chromium) */
 ::-webkit-scrollbar{ width:11px; height:11px; }
 ::-webkit-scrollbar-track{ background:var(--bg); }
 ::-webkit-scrollbar-thumb{ background:var(--border); border-radius:999px; border:2px solid var(--bg); }
@@ -285,11 +399,56 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 
 
 def inject_theme(mode: str) -> None:
-    """Inject the full stylesheet for the given theme ('light' | 'dark')."""
+    """Inject the full stylesheet for the given theme ('light' | 'dark'). Call it
+    first on the page, before any other element, so nothing renders unstyled."""
     vars_css = _DARK_VARS if mode == "dark" else _LIGHT_VARS
     chrome = _DARK_CHROME if mode == "dark" else ""
-    st.markdown(f"<style>{vars_css}\n{_STRUCT}\n{_COMPONENTS}\n{chrome}</style>",
+    st.markdown(f"<style>{vars_css}\n{_STRUCT}\n{_TYPE}\n{_COMPONENTS}\n{chrome}</style>",
                 unsafe_allow_html=True)
+
+
+def is_dark() -> bool:
+    """True when the session is in dark mode (the default)."""
+    return bool(st.session_state.get("dark_mode", True))
+
+
+# --- Charts --------------------------------------------------------------------
+# Vega charts can't read CSS variables, so each theme gets its own colours: series
+# in the greens (#0F9E6E light / #14BB83 dark), and axis/legend text that clears
+# 4.5:1 on the page background.
+_CHART_INK = {
+    False: {"label": "#4D5F55", "title": "#0F1A14", "grid": "#DCE7E1",
+            "series": ["#0F9E6E", "#1D64A8", "#A3540B", "#6B4FB0", "#B42318"],
+            "warn": "#A3540B"},
+    True: {"label": "#8A9B90", "title": "#E8F0EB", "grid": "#1F2823",
+           "series": ["#14BB83", "#7CC4F0", "#F0A04B", "#B9A6FF", "#FF7B72"],
+           "warn": "#F0A04B"},
+}
+
+
+def chart_colors() -> dict:
+    """The chart palette for the current theme (series, labels, grid)."""
+    return _CHART_INK[is_dark()]
+
+
+def chart_theme(chart):
+    """Apply the current theme's fonts and colours to an Altair chart."""
+    ink = chart_colors()
+    axis = dict(labelColor=ink["label"], titleColor=ink["title"], gridColor=ink["grid"],
+                domainColor=ink["grid"], tickColor=ink["grid"], labelFont="JetBrains Mono",
+                titleFont="Inter", labelFontSize=11, titleFontSize=12, titleFontWeight=600)
+    return (chart.configure(background="transparent", font="Inter")
+            .configure_view(stroke=None)
+            .configure_axis(**axis)
+            .configure_legend(labelColor=ink["label"], titleColor=ink["title"],
+                              labelFont="JetBrains Mono", titleFont="Inter",
+                              labelFontSize=11, titleFontSize=12))
+
+
+def show_chart(chart, height: int) -> None:
+    """Render an Altair chart themed for the current mode (zoom/pan + tooltips kept)."""
+    st.altair_chart(chart_theme(chart.properties(height=height).interactive()),
+                    use_container_width=True, theme=None)
 
 
 def use_wide(max_px: int = 1280) -> None:
@@ -348,8 +507,23 @@ def error_detail(resp: requests.Response) -> str:
     return str(detail)
 
 
+def _banner(pills: str = "", tagline: bool = True) -> str:
+    """The page banner: a terminal window (dark in both themes) with the brand."""
+    sub = ('<div class="sub">Grounded answers over your indexed docs — with visible '
+           'citations and per-query cost, latency &amp; token observability.</div>'
+           if tagline else "")
+    pills_html = f'<div class="pills">{pills}</div>' if pills else ""
+    return (
+        '<div class="hero-term"><div class="bar"><i></i><i></i><i></i>'
+        '<span>rag-knowledge-assistant</span></div><div class="body">'
+        '<div class="cmd"><b>$</b> ./ask --cited</div>'
+        f'<div class="title">{BRAND_MARK}Knowledge&nbsp;<em>Assistant</em></div>'
+        f"{sub}{pills_html}</div></div>"
+    )
+
+
 def render_header() -> None:
-    """Brand lockup + live status pills (shared across pages)."""
+    """Brand banner + live status pills (shared across pages)."""
     health = get_health()
     if health is not None:
         pills = (
@@ -361,18 +535,7 @@ def render_header() -> None:
         )
     else:
         pills = '<span class="pill"><span class="dot off"></span>Offline</span>'
-    st.markdown(
-        f"""
-<div class="apphead">
-  <div class="brand">{BRAND_MARK}Knowledge Assistant</div>
-  <div class="pills">{pills}</div>
-</div>
-<div class="tagline">Grounded answers over your indexed docs — with visible
-citations and per-query cost, latency &amp; token observability.</div>
-""",
-        unsafe_allow_html=True,
-    )
-    st.divider()
+    st.markdown(_banner(pills), unsafe_allow_html=True)
 
 
 def require_auth() -> None:
@@ -385,10 +548,7 @@ def require_auth() -> None:
     """
     if not APP_PASSWORD or st.session_state.get("authed"):
         return
-    st.markdown(
-        f'<div class="apphead"><div class="brand">{BRAND_MARK}Knowledge Assistant</div></div>',
-        unsafe_allow_html=True,
-    )
+    st.markdown(_banner(tagline=False), unsafe_allow_html=True)
     st.markdown("#### :material/lock: Sign in")
     st.caption("This area is password-protected. Enter the access password to continue — "
                "or open the **Guide** page, which is public.")
@@ -410,3 +570,16 @@ def logout_button() -> None:
         if st.button(":material/logout: Log out", use_container_width=True):
             st.session_state.authed = False
             st.rerun()
+
+
+def series_chart(df, x: str, cols: list[str], colors: list[str], mark: str = "line"):
+    """A multi-series chart from wide columns (like st.line_chart(y=[...], color=[...]))."""
+    long = df[[x, *cols]].melt(id_vars=x, var_name="series", value_name="value")
+    base = alt.Chart(long)
+    chart = base.mark_area(opacity=0.7) if mark == "area" else base.mark_line()
+    return chart.encode(
+        x=alt.X(x, title=x),
+        y=alt.Y("value:Q", title=None, stack=True if mark == "area" else None),
+        color=alt.Color("series:N", scale=alt.Scale(domain=cols, range=colors), title=None),
+        tooltip=[alt.Tooltip(x), alt.Tooltip("series:N"), alt.Tooltip("value:Q")],
+    )
