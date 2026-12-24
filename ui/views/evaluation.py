@@ -200,7 +200,7 @@ labels = []
 for r in eval_runs:
     p = r.get("providers", {}) or {}
     labels.append(f"{pretty_ts(r.get('timestamp', r.get('_name', '?')))}  ·  "
-                  f"llm={p.get('llm', '?')}, emb={p.get('embedding', '?')}, "
+                  f"llm={p.get('llm_model') or p.get('llm', '?')}, emb={p.get('embedding', '?')}, "
                   f"mode={p.get('retrieval_mode', '?')}")
 choice = st.selectbox("Evaluation run", range(len(eval_runs)),
                       format_func=lambda i: labels[i])

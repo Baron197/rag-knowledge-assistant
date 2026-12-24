@@ -3,6 +3,7 @@ non-ASCII API keys, and the UI's text and slider helpers. All keyless and offlin
 from __future__ import annotations
 
 import importlib
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -131,7 +132,8 @@ def test_analytics_shows_every_query_without_a_filter(monkeypatch):
     from streamlit.testing.v1 import AppTest
 
     rows = [{"ts": 1793212345.1234567 + i * 60.0000007, "question": f"q{i}",
-             "timings_ms": {"retrieval": 1.0 + i, "generation": 2.0}} for i in range(5)]
+             "timings_ms": {"retrieval": 1.0 + i, "generation": 2.0},
+             "cost_usd": 0.0002 + i * 0.0000317} for i in range(5)]
 
     class Reply:
         def raise_for_status(self):
@@ -147,3 +149,26 @@ def test_analytics_shows_every_query_without_a_filter(monkeypatch):
     at = AppTest.from_file(str(ROOT / "ui" / "views" / "analytics.py"), default_timeout=60).run()
     assert not at.exception
     assert any("Showing **5** of 5" in c.value for c in at.caption)
+    # The 4-minute span can be narrowed: a 15-minute step would only allow all or nothing.
+    time_slider = at.slider[0]
+    assert time_slider.label == "Time range" and time_slider.step == 1_000_000  # 1 s
+    lo, hi = time_slider.value
+    time_slider.set_value((lo, hi - timedelta(seconds=30))).run()
+    assert any("Showing **4** of 5" in c.value for c in at.caption)
+    # Costs are far below a cent, so that slider needs a much finer step than 0.01.
+    at.slider[0].set_value((lo, hi)).run()
+    cost = next(s for s in at.slider if s.label == "Cost (USD)")
+    cost.set_value((cost.value[0], 0.00025)).run()
+    assert any("Showing **2** of 5" in c.value for c in at.caption)
+
+
+def test_openai_temperature_only_with_reasoning_off():
+    """GPT-6 answers 400 to temperature=0 while reasoning; older models get no effort."""
+    from src.rag.llm import openai_options
+
+    def options(effort):
+        return openai_options(Settings(openai_reasoning_effort=effort))
+
+    assert options("none") == {"reasoning_effort": "none", "temperature": 0}
+    assert options("low") == {"reasoning_effort": "low"}
+    assert options("") == {"temperature": 0}

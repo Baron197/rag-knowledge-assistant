@@ -20,8 +20,7 @@ from typing import Any
 # Price table in USD per 1,000,000 tokens. Source: OpenAI public pricing.
 # The "fake-*" entries are zero so the keyless path reports $0.00.
 PRICING = {
-    "gpt-4o-mini": {"input": 0.15, "output": 0.60},
-    "gpt-4o": {"input": 2.50, "output": 10.00},
+    "gpt-6-luna": {"input": 0.10, "output": 0.50},
     "text-embedding-3-small": {"input": 0.02, "output": 0.0},
     "text-embedding-3-large": {"input": 0.13, "output": 0.0},
     "fake-llm": {"input": 0.0, "output": 0.0},

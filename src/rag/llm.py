@@ -120,6 +120,19 @@ class HuggingFaceLLM:
         )
 
 
+def openai_options(settings: Settings) -> dict:
+    """Request options for the configured OpenAI model.
+
+    Reasoning models reject `temperature` unless the effort is "none", so it is sent
+    only then (temperature 0 -> stable evaluation).
+    """
+    effort = settings.openai_reasoning_effort
+    options: dict = {"reasoning_effort": effort} if effort else {}
+    if effort in ("", "none"):
+        options["temperature"] = 0
+    return options
+
+
 class OpenAILLM:
     """Real answer generation via the OpenAI chat-completions API (paid)."""
 
@@ -141,16 +154,17 @@ class OpenAILLM:
             max_retries=settings.openai_max_retries,
         )
         self.model = settings.openai_llm_model
+        self._options = openai_options(settings)
 
     def complete(self, system: str, user: str) -> LLMResult:
-        """Call the chat API at temperature 0 and return text + token usage."""
+        """Call the chat API and return text + token usage."""
         resp = self._client.chat.completions.create(
             model=self.model,
-            temperature=0,  # deterministic -> stable evaluation
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
+            **self._options,
         )
         usage = resp.usage
         return LLMResult(

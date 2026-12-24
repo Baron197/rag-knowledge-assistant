@@ -40,7 +40,11 @@ class Settings(BaseSettings):
 
     # --- OpenAI settings (used only when a provider above is "openai") -------
     openai_api_key: str | None = None
-    openai_llm_model: str = "gpt-4o-mini"
+    openai_llm_model: str = "gpt-6-luna"
+    # Sent as `reasoning_effort`. "none" answers directly, which keeps cost and latency
+    # low and is the only setting where GPT-6 accepts temperature=0. Leave it empty for
+    # models without this parameter (gpt-4o and older).
+    openai_reasoning_effort: str = "none"
     openai_embedding_model: str = "text-embedding-3-small"
     # Override the embedding dimension. For text-embedding-3-* models this is
     # forwarded to the API as `dimensions` (shortened output vectors); for other

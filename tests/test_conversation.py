@@ -34,7 +34,7 @@ REWRITTEN = "Does deleting an API key take effect immediately?"
 class _StubLLM:
     """A non-fake LLM: canned reply to the rewrite prompt, FakeLLM-style answers."""
 
-    model = "gpt-4o-mini"
+    model = "gpt-6-luna"
 
     def __init__(self, rewrite_reply: str = REWRITTEN, fail: bool = False) -> None:
         self.rewrite_reply = rewrite_reply
@@ -249,8 +249,8 @@ def test_llm_rewrite_is_used_and_its_cost_counted(pipeline: RAGPipeline):
     assert stub.rewrite_calls == 1
     assert ans.standalone_question == REWRITTEN
     assert ans.tokens["rewrite"] == 110
-    # gpt-4o-mini: 100 in @ $0.15/M + 10 out @ $0.60/M; embeddings + answer are $0 here.
-    assert ans.cost_usd == pytest.approx((100 * 0.15 + 10 * 0.60) / 1_000_000)
+    # gpt-6-luna: 100 in @ $0.10/M + 10 out @ $0.50/M; embeddings + answer are $0 here.
+    assert ans.cost_usd == pytest.approx((100 * 0.10 + 10 * 0.50) / 1_000_000)
     last = pipeline.tracer.path.read_text(encoding="utf-8").strip().splitlines()[-1]
     assert REWRITTEN in last
 

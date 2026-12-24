@@ -185,6 +185,19 @@ def followup_metrics(rows: list[dict], pipeline: RAGPipeline) -> tuple[dict, lis
     return {"questions": len(rows), "with_history": with_m, "without_history": without_m}, per_q
 
 
+def _ragas_judge(settings):
+    """The chat model Ragas judges with: ours. Its built-in default is gpt-4o-mini, which
+    OpenAI retires on 2027-01-14. No temperature here -- Ragas sets its own per call,
+    which GPT-6 allows only with reasoning effort "none"."""
+    from langchain_openai import ChatOpenAI
+
+    effort = {"reasoning_effort": "none"} if settings.openai_reasoning_effort else {}
+    return ChatOpenAI(
+        model=settings.openai_llm_model, api_key=settings.openai_api_key,
+        timeout=settings.openai_timeout_s, max_retries=settings.openai_max_retries, **effort,
+    )
+
+
 def ragas_metrics(rows: list[dict], pipeline: RAGPipeline) -> dict | None:
     """Generation-quality metrics. Requires a real LLM and the `ragas` package.
 
@@ -232,6 +245,7 @@ def ragas_metrics(rows: list[dict], pipeline: RAGPipeline) -> dict | None:
         result = evaluate(
             ds,
             metrics=[faithfulness, answer_relevancy, context_precision, context_recall],
+            llm=_ragas_judge(pipeline.settings),
         )
         return {k: round(float(v), 3) for k, v in dict(result).items()}
     except Exception as exc:  # noqa: BLE001
@@ -259,6 +273,7 @@ def write_report(
         "timestamp": stamp,
         "providers": {
             "llm": settings.llm_provider,
+            "llm_model": settings.openai_llm_model if settings.llm_provider == "openai" else None,
             "embedding": settings.embedding_provider,
             "vector_backend": settings.vector_backend,
             "retrieval_mode": settings.retrieval_mode,

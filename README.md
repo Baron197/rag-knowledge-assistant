@@ -195,6 +195,10 @@ mode ([vector](eval/results/eval-20261029T030407Z.md) ·
 | Ragas context_precision | 0.964 | 0.975 |
 | Ragas context_recall | 1.0 | 1.0 |
 
+> These runs used `gpt-4o-mini`, the default at the time. OpenAI retires it on
+> 14 January 2027, so the default is now `gpt-6-luna` ($0.10 / $0.50 per million
+> tokens). The single-question retrieval scores come from the embeddings, not from it.
+
 Averages: **~$0.00023 / query**, ~1.5–1.8 s latency. The hybrid run reproduces the
 earlier committed one ([`eval-20260705T085510Z.md`](eval/results/eval-20260705T085510Z.md),
 on pgvector) exactly on retrieval — Recall@1 0.957, MRR 0.978 — while its Ragas
@@ -323,7 +327,8 @@ numbers for free (Ragas faithfulness still needs an OpenAI judge).
 LLM_PROVIDER=openai
 EMBEDDING_PROVIDER=openai
 OPENAI_API_KEY=sk-...
-OPENAI_LLM_MODEL=gpt-4o-mini
+OPENAI_LLM_MODEL=gpt-6-luna
+OPENAI_REASONING_EFFORT=none    # GPT-6 accepts temperature=0 only with "none"
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 RETRIEVAL_MODE=hybrid           # vector | hybrid
 MIN_RELEVANCE_SCORE=0.25        # optional hallucination guard (vector mode)
@@ -413,7 +418,7 @@ Dockerfile*         images for the API, the UI and the eval harness (docker-comp
 
 ## Testing & CI
 
-- **Tests** (`pytest`, 64) run end-to-end on the keyless path — fast,
+- **Tests** (`pytest`, 65) run end-to-end on the keyless path — fast,
   deterministic, no network or API key (the 2 Hugging Face tests skip unless
   the optional HF deps are installed).
 - **Lint** (`ruff`) enforces style and import hygiene.
