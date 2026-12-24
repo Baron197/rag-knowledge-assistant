@@ -222,23 +222,23 @@ with tabs[2]:
          "cents on <code>openai</code>. A cache hit is always $0.", "lower is better", "down")
     card("Tokens", "Units of text the model processed: <b>prompt</b> (the context + your "
          "question sent in) plus <b>completion</b> (the answer), plus the <b>rewrite</b> call "
-         "for a follow-up. Tokens drive cost.", "info")
+         "for a follow-up. Tokens drive cost.")
     card("Contexts", "How many passages were retrieved and fed to the model — the "
-         "<code>k</code> value. More context can help, but adds tokens and noise.", "info")
+         "<code>k</code> value. More context can help, but adds tokens and noise.")
     card("Cache hit", "The question matched a previous one exactly (a follow-up must also "
          "follow the same conversation), so the stored answer was returned instantly at $0. "
          "Cache hits are <i>not</i> traced, so Analytics "
-         "reflects real (uncached) work only.", "info")
+         "reflects real (uncached) work only.")
 
     st.markdown("#### The charts")
     card("Cost / latency / tokens over time", "Trends across queries — watch cost accumulate "
-         "and latency move as you change settings or providers.", "info")
+         "and latency move as you change settings or providers.")
     card("Latency distribution", "A histogram: how many queries fall into each latency band. "
-         "A long right tail means occasional slow queries.", "info")
+         "A long right tail means occasional slow queries.")
     card("Most retrieved documents", "Which source files get pulled into answers most often — "
-         "shows what your corpus is actually being used for.", "info")
+         "shows what your corpus is actually being used for.")
     card("Tokens vs latency", "Each dot is a query; look for whether bigger prompts (more "
-         "tokens) track with slower answers.", "info")
+         "tokens) track with slower answers.")
 
 # ── Evaluation metrics ────────────────────────────────────────────────────────
 with tabs[3]:
@@ -278,10 +278,10 @@ with tabs[3]:
     st.markdown("#### Comparisons & detail")
     card("A/B — vector vs hybrid", "Runs the same golden set under both retrieval strategies "
          "and shows the per-metric delta. This is how you justify a retrieval change with "
-         "data instead of a hunch.", "info")
+         "data instead of a hunch.")
     card("Per-question table", "The pass/fail breakdown for every golden question — which "
          "ones retrieval got right, at what rank, and which were refused. Filter to "
-         "<b>Failed</b> to see exactly where the system struggles.", "info")
+         "<b>Failed</b> to see exactly where the system struggles.")
 
     st.info("**Generate reports** from a terminal, then open the Evaluation page:\n\n"
             "```\npython -m eval.run_eval --no-ragas   # retrieval metrics, no API key\n"

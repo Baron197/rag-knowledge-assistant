@@ -12,8 +12,8 @@ Endpoints:
   GET  /documents -> the indexed source corpus (files + chunks) for the Corpus page
 
 The pipeline is built once and reused, so the API is the single source of truth
-that both the Streamlit UI and the eval harness can call. Request bodies are
-validated by pydantic models, and handlers convert unexpected errors into clean
+for every client. (The eval harness runs the same `RAGPipeline` class directly, in
+its own process.) Request bodies are validated by pydantic models, and handlers convert unexpected errors into clean
 HTTP 500s instead of leaking stack traces.
 """
 from __future__ import annotations
@@ -30,6 +30,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from . import __version__
 from .config import get_settings
 from .ingest import _read_file, ingest
 from .pipeline import RAGPipeline
@@ -37,7 +38,7 @@ from .pipeline import RAGPipeline
 logger = logging.getLogger("rag.api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
-app = FastAPI(title="RAG Knowledge Assistant", version="0.3.0")
+app = FastAPI(title="RAG Knowledge Assistant", version=__version__)
 # Lazily-built singleton pipeline, shared across requests (reset on /ingest &
 # /upload). Guarded by a lock: FastAPI runs sync handlers in a threadpool, so
 # construction and reset could otherwise race.
@@ -54,6 +55,7 @@ def _locked_ingest(reset: bool = True) -> int:
     """Run one index rebuild under `_ingest_lock` so concurrent rebuilds can't race."""
     with _ingest_lock:
         return ingest(reset=reset)
+
 
 # Document types the ingestion pipeline knows how to read (see ingest._read_file).
 ALLOWED_SUFFIXES = {".md", ".txt", ".html", ".htm", ".pdf"}
@@ -164,7 +166,10 @@ def require_api_key(x_api_key: Annotated[str | None, Header()] = None) -> None:
     unchanged. When set, requests must carry a matching `X-API-Key` header;
     otherwise 401. Read-only endpoints and /health stay open."""
     expected = get_settings().api_key
-    if expected and not hmac.compare_digest(x_api_key or "", expected):
+    # Compare bytes: compare_digest raises TypeError on non-ASCII strings, which would
+    # turn a bad key into a 500. (Header values arrive decoded as latin-1.)
+    sent = (x_api_key or "").encode("latin-1", errors="replace")
+    if expected and not hmac.compare_digest(sent, expected.encode("utf-8")):
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
 

@@ -32,6 +32,11 @@ services:
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fake}
       VECTOR_BACKEND: ${VECTOR_BACKEND:-numpy}
       RETRIEVAL_MODE: ${RETRIEVAL_MODE:-vector}
+      OPENAI_LLM_MODEL: ${OPENAI_LLM_MODEL:-gpt-4o-mini}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      TOP_K: ${TOP_K:-4}
+      MIN_RELEVANCE_SCORE: ${MIN_RELEVANCE_SCORE:-0.0}
+      HISTORY_WINDOW: ${HISTORY_WINDOW:-6}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       API_KEY: ${API_KEY:-}                # optional: gate /query,/ingest,/upload with X-API-Key
       # The DB is always the `db` service on the compose network. Hardcoded (not
@@ -87,6 +92,11 @@ services:
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fake}
       VECTOR_BACKEND: ${VECTOR_BACKEND:-numpy}
       RETRIEVAL_MODE: ${RETRIEVAL_MODE:-vector}
+      OPENAI_LLM_MODEL: ${OPENAI_LLM_MODEL:-gpt-4o-mini}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      TOP_K: ${TOP_K:-4}
+      MIN_RELEVANCE_SCORE: ${MIN_RELEVANCE_SCORE:-0.0}
+      HISTORY_WINDOW: ${HISTORY_WINDOW:-6}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # Same DB as the API (hardcoded to the compose service, like `api`), so an
       # eval with VECTOR_BACKEND=pgvector scores against the deployed index.

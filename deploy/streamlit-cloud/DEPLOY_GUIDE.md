@@ -40,7 +40,7 @@ https://<your-app-name>.streamlit.app
 You land on the **Guide** page; open **Ask** and try an example question.
 
 ## 4. Link it from your README
-Send me the URL and I'll add the badge, or paste this near the top of the README:
+Paste this near the top of the README:
 
 ```markdown
 **▶ [Try the live demo](https://<your-app-name>.streamlit.app)** — keyless mode, runs in your browser.

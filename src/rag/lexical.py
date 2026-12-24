@@ -3,7 +3,8 @@
 Vector search captures *meaning* but can miss exact tokens (error codes, API
 names, rare identifiers). BM25 is the classic keyword ranker and is strong
 exactly where embeddings are weak. Running both and fusing the results ("hybrid
-retrieval") is a standard production technique that reliably beats either alone.
+retrieval") is a standard production technique. Whether it beats vector search alone
+depends on the corpus -- `python -m eval.run_eval --compare` measures it.
 """
 from __future__ import annotations
 

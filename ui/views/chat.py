@@ -54,18 +54,6 @@ if "messages" not in st.session_state:
     st.session_state.pending = None        # a question awaiting processing
 
 
-def tint_citations(answer: str, citations: list[dict]) -> str:
-    """XSS-safe: escape the answer, then wrap literal [n] markers in a tint span.
-
-    Only &<> are escaped, so Markdown (bold, lists) still renders downstream.
-    """
-    safe = html.escape(answer, quote=False)
-    for c in citations:
-        marker = f"[{c['n']}]"
-        safe = safe.replace(marker, f'<span class="cite">{marker}</span>')
-    return safe
-
-
 def build_history() -> list[dict]:
     """The conversation so far as [{role, content}] for POST /query.
 
@@ -130,7 +118,7 @@ def render_assistant(meta: dict, idx: int) -> None:
     if not grounded:
         st.markdown(f'<div class="badges"><span class="badge refuse">{WARN_ICON} Not grounded '
                     'in the corpus</span></div>', unsafe_allow_html=True)
-    st.markdown(tint_citations(meta.get("answer", ""), citations), unsafe_allow_html=True)
+    st.markdown(common.answer_html(meta.get("answer", ""), citations), unsafe_allow_html=True)
 
     # A follow-up resolved against the conversation: show what was actually searched.
     searched = meta.get("standalone_question")
@@ -210,7 +198,7 @@ def render_message(m: dict, idx: int) -> None:
     """Render one stored message (user or assistant) from session state."""
     if m["role"] == "user":
         with st.chat_message("user", avatar=":material/person:"):
-            st.markdown(m["content"])
+            st.markdown(common.escape_math(m["content"]))
     else:
         with st.chat_message("assistant", avatar=":material/forum:"):
             render_assistant(m["meta"], idx)
@@ -281,8 +269,13 @@ with st.sidebar:
 
     with st.container(border=True):
         st.markdown('<div class="sgroup">Retrieval</div>', unsafe_allow_html=True)
+        # Keyed, with the start value set through session state: passing the changing
+        # `k` as the slider's default would make every second move snap back. `k`
+        # itself is kept separately, because Streamlit drops a widget's key when
+        # another page is opened.
+        st.session_state.setdefault("k_slider", st.session_state.k)
         st.session_state.k = st.slider(
-            "Passages retrieved (k)", 1, 20, st.session_state.k,
+            "Passages retrieved (k)", 1, 20, key="k_slider",
             help="Sent as `k` on your next question. Higher k = more context and "
                  f"cost. Server default is top_k={SERVER_DEFAULT_K}.",
         )
@@ -447,7 +440,7 @@ else:
         q = st.session_state.pending
         st.session_state.pending = None
         with st.chat_message("user", avatar=":material/person:"):
-            st.markdown(q)
+            st.markdown(common.escape_math(q))
         with st.chat_message("assistant", avatar=":material/forum:"):
             meta = run_query(q)
             meta.setdefault("question", q)

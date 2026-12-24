@@ -19,9 +19,11 @@ rebuilding the index.
 from __future__ import annotations
 
 import json
+import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -59,7 +61,8 @@ class VectorStore(Protocol):
         ...
 
     def add(self, docs: list[Doc], embeddings: np.ndarray) -> None:
-        """Insert chunks and their embeddings (row i of `embeddings` <-> docs[i])."""
+        """Upsert chunks and their embeddings (row i of `embeddings` <-> docs[i]);
+        a chunk whose id is already stored is replaced, not duplicated."""
         ...
 
     def search(self, query_embedding: np.ndarray, k: int) -> list[Hit]:
@@ -130,7 +133,7 @@ class NumpyVectorStore:
             pass
 
     def add(self, docs: list[Doc], embeddings: np.ndarray) -> None:
-        """Append chunks + vectors, guarding against an embedding-size change."""
+        """Upsert chunks + vectors, guarding against an embedding-size change."""
         if len(docs) == 0:
             return
         embeddings = embeddings.astype(np.float32)
@@ -144,10 +147,14 @@ class NumpyVectorStore:
                 "You likely changed embedding model/provider; re-run ingestion "
                 "with --reset."
             )
-        self._vectors = (
-            embeddings if self._vectors is None else np.vstack([self._vectors, embeddings])
-        )
-        self._docs.extend(docs)
+        # Keyed by id, so re-ingesting without a reset updates chunks instead of
+        # duplicating them (the same behaviour as pgvector's ON CONFLICT upsert).
+        rows = {} if self._vectors is None else {
+            d.id: (d, v) for d, v in zip(self._docs, self._vectors, strict=True)
+        }
+        rows.update({d.id: (d, v) for d, v in zip(docs, embeddings, strict=True)})
+        self._docs = [d for d, _ in rows.values()]
+        self._vectors = np.stack([v for _, v in rows.values()])
         self._persist()
 
     def search(self, query_embedding: np.ndarray, k: int) -> list[Hit]:
@@ -186,69 +193,112 @@ class PgVectorStore:
         from pgvector.psycopg import register_vector
 
         self._psycopg = psycopg
+        self._register_vector = register_vector
         self._dsn = dsn
         self.dim = dim
-        self._conn = psycopg.connect(dsn, autocommit=True)
-        self._conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
-        register_vector(self._conn)
-        self._ensure_table(dim)
+        self._lock = threading.Lock()  # one thread reconnects at a time
+        self._conn = self._connect()
+        # An index built with another embedding size is left alone here (starting the
+        # app with the wrong model must not destroy it); only reset() rebuilds it.
+        if self._existing_dim() is None:
+            self._create_table()
+
+    def _connect(self) -> Any:
+        """Open a connection with the pgvector extension and type adapter ready."""
+        conn = self._psycopg.connect(self._dsn, autocommit=True)
+        conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        self._register_vector(conn)
+        return conn
+
+    def _run(self, op: Callable[[Any], Any]) -> Any:
+        """Run `op(connection)`, reconnecting once if the connection has dropped.
+
+        The store is long-lived, so a database restart would otherwise break every
+        request until the API is restarted too. Every operation here is safe to repeat.
+        """
+        conn = self._conn
+        try:
+            return op(conn)
+        except self._psycopg.OperationalError:
+            if not conn.closed:
+                raise  # a real database error, not a lost connection
+            with self._lock:
+                if self._conn is conn:  # another thread may have reconnected already
+                    self._conn = self._connect()
+            return op(self._conn)
 
     def _existing_dim(self) -> int | None:
         """Return the declared vector dimension of the existing `chunks` table, if any."""
         # atttypmod for a pgvector column encodes the declared dimension.
-        row = self._conn.execute(
+        row = self._run(lambda c: c.execute(
             "SELECT a.atttypmod FROM pg_attribute a "
             "JOIN pg_class c ON c.oid = a.attrelid "
             "WHERE c.relname = 'chunks' AND a.attname = 'embedding'"
-        ).fetchone()
+        ).fetchone())
         if not row or row[0] is None or row[0] < 0:
             return None
         return int(row[0])
 
-    def _ensure_table(self, dim: int) -> None:
-        """Create the `chunks` table, rebuilding it if its dimension changed."""
+    def _check_dim(self) -> None:
+        """Raise a clear error when the stored vectors have another size than ours."""
         existing = self._existing_dim()
-        if existing is not None and existing != dim:
-            # Index was built for a different embedding size; rebuild cleanly.
-            self._conn.execute("DROP TABLE IF EXISTS chunks")
-        self._conn.execute(
+        if existing is not None and existing != self.dim:
+            raise DimensionMismatchError(
+                f"Index holds {existing}-dim vectors but the embedder produces {self.dim}-dim. "
+                "You likely changed embedding model/provider; re-run ingestion with --reset."
+            )
+
+    def _create_table(self) -> None:
+        """Create the `chunks` table for this embedder's vector size."""
+        self._run(lambda c: c.execute(
             f"""
             CREATE TABLE IF NOT EXISTS chunks (
                 id           TEXT PRIMARY KEY,
                 text         TEXT NOT NULL,
                 source       TEXT NOT NULL,
                 chunk_index  INT  NOT NULL,
-                embedding    VECTOR({dim})
+                embedding    VECTOR({self.dim})
             )
             """
-        )
+        ))
 
     def reset(self) -> None:
-        """Remove all rows from the chunks table."""
-        self._conn.execute("TRUNCATE chunks")
+        """Empty the index, rebuilding the table if the embedding size changed."""
+        if self._existing_dim() == self.dim:
+            self._run(lambda c: c.execute("TRUNCATE chunks"))
+        else:
+            self._run(lambda c: c.execute("DROP TABLE IF EXISTS chunks"))
+            self._create_table()
 
     def add(self, docs: list[Doc], embeddings: np.ndarray) -> None:
         """Upsert chunks + vectors (re-ingesting an id updates it, not duplicates)."""
-        with self._conn.cursor() as cur:
-            cur.executemany(
-                "INSERT INTO chunks (id, text, source, chunk_index, embedding) "
-                "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO UPDATE "
-                "SET text=EXCLUDED.text, embedding=EXCLUDED.embedding",
-                [
-                    (d.id, d.text, d.source, d.chunk_index, np.asarray(e, dtype=np.float32))
-                    for d, e in zip(docs, embeddings, strict=False)
-                ],
-            )
+        self._check_dim()
+        rows = [
+            (d.id, d.text, d.source, d.chunk_index, np.asarray(e, dtype=np.float32))
+            for d, e in zip(docs, embeddings, strict=True)
+        ]
+
+        def upsert(conn: Any) -> None:
+            with conn.cursor() as cur:
+                cur.executemany(
+                    "INSERT INTO chunks (id, text, source, chunk_index, embedding) "
+                    "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO UPDATE "
+                    "SET text=EXCLUDED.text, embedding=EXCLUDED.embedding",
+                    rows,
+                )
+
+        self._run(upsert)
 
     def search(self, query_embedding: np.ndarray, k: int) -> list[Hit]:
         """Nearest-neighbour search via pgvector's `<=>` cosine-distance operator."""
+        self._check_dim()
         q = np.asarray(query_embedding, dtype=np.float32).reshape(-1)
-        rows = self._conn.execute(
+        rows = self._run(lambda c: c.execute(
             # 1 - cosine_distance = cosine_similarity, so higher score = closer.
             "SELECT id, text, source, chunk_index, 1 - (embedding <=> %s) AS score "
             "FROM chunks ORDER BY embedding <=> %s LIMIT %s",
             (q, q, k),
-        ).fetchall()
+        ).fetchall())
         return [
             Hit(Doc(id=r[0], text=r[1], source=r[2], chunk_index=r[3]), score=float(r[4]))
             for r in rows
@@ -256,14 +306,14 @@ class PgVectorStore:
 
     def all_docs(self) -> list[Doc]:
         """Return every stored chunk (ordered by id) for building the BM25 index."""
-        rows = self._conn.execute(
+        rows = self._run(lambda c: c.execute(
             "SELECT id, text, source, chunk_index FROM chunks ORDER BY id"
-        ).fetchall()
+        ).fetchall())
         return [Doc(id=r[0], text=r[1], source=r[2], chunk_index=r[3]) for r in rows]
 
     def count(self) -> int:
         """Number of rows in the chunks table."""
-        return self._conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        return self._run(lambda c: c.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
 
 
 def get_vector_store(settings: Settings, dim: int) -> VectorStore:

@@ -270,7 +270,7 @@ def write_report(
         "followup_metrics": followup,
         "followup_per_question": followup_q or [],
     }
-    (RESULTS_DIR / f"eval-{stamp}.json").write_text(json.dumps(payload, indent=2))
+    (RESULTS_DIR / f"eval-{stamp}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     # Note when refusal accuracy isn't meaningful (keyword-hashing fake embeddings).
     refusal_note = "" if semantic else " _(needs semantic embeddings; not meaningful on fake path)_"
@@ -309,7 +309,7 @@ def write_report(
                            ("recall_at_1", "Recall@1"), ("mrr", "MRR")):
             lines.append(f"| {label} | {wo[key]} | {w[key]} | {_delta(wo[key], w[key])} |")
     md_path = RESULTS_DIR / f"eval-{stamp}.md"
-    md_path.write_text("\n".join(lines) + "\n")
+    md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return md_path
 
 
@@ -367,11 +367,11 @@ def run_compare(rows: list[dict]) -> Path:
         f"| MRR | {results['vector']['mrr']} | {results['hybrid']['mrr']} | {delta('mrr')} |",
         "",
         "_Hybrid = vector + BM25 keyword search fused with Reciprocal Rank Fusion._",
-        "_On real semantic embeddings the gap is typically larger; on the keyless_",
-        "_fake (keyword-hashing) embedder the two are closer by construction._",
+        "_The keyless fake embedder also matches on keywords, so there the two are_",
+        "_close by construction; judge hybrid on real semantic embeddings._",
     ]
     out = RESULTS_DIR / f"compare-{stamp}.md"
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     # Structured sibling so the Evaluation dashboard can chart the A/B directly.
     (RESULTS_DIR / f"compare-{stamp}.json").write_text(
         json.dumps(
@@ -381,7 +381,8 @@ def run_compare(rows: list[dict]) -> Path:
                 "results": results,
             },
             indent=2,
-        )
+        ),
+        encoding="utf-8",
     )
     return out
 

@@ -36,8 +36,8 @@ git clone https://huggingface.co/spaces/<your-username>/rag-knowledge-assistant
 cd rag-knowledge-assistant
 
 # from your local clone of the GitHub repo:
-cp "D:/Portfolios/RAG Project/deploy/hf-space/Dockerfile"       ./Dockerfile
-cp "D:/Portfolios/RAG Project/deploy/hf-space/space_README.md"  ./README.md
+cp "<path-to-your-clone>/deploy/hf-space/Dockerfile"       ./Dockerfile
+cp "<path-to-your-clone>/deploy/hf-space/space_README.md"  ./README.md
 ```
 
 > The `Dockerfile` clones the app from GitHub (`Baron197/rag-knowledge-assistant`)
@@ -66,8 +66,7 @@ https://<your-username>-rag-knowledge-assistant.hf.space
 Open it → you land on the **Guide** page; try **Ask** with an example question.
 
 ## 6. Link it from your GitHub README
-Add a demo line near the top of the main README (send me the URL and I'll add it,
-or paste this yourself):
+Add a demo line near the top of the main README:
 
 ```markdown
 **▶ [Try the live demo](https://huggingface.co/spaces/<your-username>/rag-knowledge-assistant)** — keyless mode, runs in your browser.

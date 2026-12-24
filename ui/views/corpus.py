@@ -101,7 +101,7 @@ if name:
     )
     with tab_render:
         with st.container(height=460, border=True):
-            st.markdown(doc["text"])   # renders .md; raw HTML is shown as text, not executed
+            st.markdown(common.escape_math(doc["text"]))   # renders .md; raw HTML is shown as text, not executed
     with tab_raw:
         with st.container(height=460, border=True):
             st.text(doc["text"])       # the exact extracted text the ingester chunked

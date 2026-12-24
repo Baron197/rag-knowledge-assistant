@@ -146,12 +146,12 @@ flowchart LR
     A --> CACHE[(LRU answer cache)]
     A --> T[(Traces: latency / tokens / cost)]
     UI[Streamlit UI] --> API[FastAPI] --> Query
-    EVAL[Eval harness + Ragas] --> API
+    EVAL[Eval harness + Ragas] --> Query
 ```
 
 **Request lifecycle:** `UI → FastAPI → pipeline (rewrite follow-up → retrieve →
-prompt → generate) → trace`. The UI and the evaluation harness both go through
-the same API, so there is a single source of truth. Each query is timed and
+prompt → generate) → trace`. The evaluation harness runs the same pipeline class
+directly, so it scores exactly the code the API serves. Each query is timed and
 costed; repeated questions are served from the cache. The rewrite step only runs
 for a question that leans on the conversation (*it*, *they*, *what about…*); a
 self-contained question skips it and behaves exactly like a single-turn query.
@@ -210,7 +210,7 @@ plumbing end-to-end, offline at $0; this is the run the CI gate enforces):
 | Recall@1 | 0.78 |
 | MRR | 0.87 |
 | Avg cost / query | $0.00 |
-| Tests | 53 passing (2 need the optional HF deps and skip in CI) |
+| Tests | 63 passing (2 need the optional HF deps and skip in CI) |
 
 **Follow-up questions** — 7 multi-turn conversations
 ([`eval/golden_multiturn.jsonl`](eval/golden_multiturn.jsonl)), each scored
@@ -402,15 +402,17 @@ ui/
   views/analytics.py filterable charts over the query traces
   views/evaluation.py read-only dashboard of the eval reports (retrieval + Ragas + A/B)
   views/guide.py      in-app tutorial: how to use the app + what every metric means
+  demo_backend.py   starts the API next to the UI on single-process demo hosts
 eval/               golden sets (single-turn + multi-turn) + A/B + Ragas harness + results
 tests/              end-to-end tests on the keyless path
-Dockerfile          containerised API
+deploy/             guides for a live demo (Streamlit Community Cloud, HF Spaces)
+Dockerfile*         images for the API, the UI and the eval harness (docker-compose.yml)
 .github/workflows/  CI: lint + tests + retrieval regression gate
 ```
 
 ## Testing & CI
 
-- **Tests** (`pytest`, 53) run end-to-end on the keyless path — fast,
+- **Tests** (`pytest`, 63) run end-to-end on the keyless path — fast,
   deterministic, no network or API key (the 2 Hugging Face tests skip unless
   the optional HF deps are installed).
 - **Lint** (`ruff`) enforces style and import hygiene.

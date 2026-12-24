@@ -4,9 +4,9 @@ Two modes, selected by config:
 
 * "vector"  -- pure semantic search over the vector store.
 * "hybrid"  -- semantic search AND BM25 keyword search, combined with
-               Reciprocal Rank Fusion. Hybrid reliably improves ranking,
-               especially for exact tokens (error codes, API names) that
-               embeddings tend to blur.
+               Reciprocal Rank Fusion. Helps most with exact tokens (error
+               codes, API names) that embeddings tend to blur; it is not a
+               free win on every corpus, so measure it (eval --compare).
 
 Retrieval is kept separate from generation so it can be evaluated on its own --
 retrieval quality is the usual root cause of bad RAG answers.

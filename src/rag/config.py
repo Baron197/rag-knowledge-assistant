@@ -106,6 +106,7 @@ def get_settings() -> Settings:
     """Return a fresh `Settings` instance (re-reads env/.env each call)."""
     return Settings()
 
+
 def resolve_hf_device(value: str) -> str:
     """Map the HF_DEVICE setting to a torch device string usable by BOTH
     sentence-transformers and transformers (e.g. "cpu", "cuda:0", "mps").

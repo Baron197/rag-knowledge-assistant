@@ -309,7 +309,7 @@ if compare_runs:
     st.dataframe(pd.DataFrame(delta_rows), hide_index=True, use_container_width=True)
     st.caption(f"From `{comp.get('_name', 'compare')}` · embedding="
                f"`{(comp.get('providers', {}) or {}).get('embedding', '?')}`. "
-               "On real semantic embeddings hybrid's edge is typically larger.")
+               "A positive delta means hybrid ranked better on this corpus.")
 else:
     st.info("No A/B comparison yet — run `python -m eval.run_eval --compare` to generate one.")
 
@@ -448,12 +448,12 @@ if per_q:
         f"first rank: {q.get('first_relevant_rank') or '—'} · "
         f"${q.get('cost_usd', 0):.6f} · {q.get('latency_ms', 0):.0f} ms"
     )
-    st.markdown(f"**Question**\n\n> {q.get('question', '')}")
+    st.markdown(f"**Question**\n\n> {common.escape_math(q.get('question', ''))}")
 
     st.markdown("**Model answer**")
     if q.get("answer") is not None:
         with st.container(border=True):
-            st.markdown(q.get("answer") or "_(empty answer)_")
+            st.markdown(common.escape_math(q.get("answer") or "_(empty answer)_"))
     else:
         st.info("This report predates answer capture. Re-run the eval "
                 "(`python -m eval.run_eval`, updated harness) to record the model's "
@@ -462,7 +462,7 @@ if per_q:
     if q.get("ground_truth"):
         st.markdown("**Expected answer (ground truth)**")
         with st.container(border=True):
-            st.markdown(q.get("ground_truth"))
+            st.markdown(common.escape_math(q.get("ground_truth")))
 
     exp = q.get("expected_sources", []) or []
     retr = q.get("retrieved_sources", []) or []

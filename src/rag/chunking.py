@@ -23,7 +23,9 @@ try:
 
     def _ntokens(text: str) -> int:
         """Exact token count via tiktoken."""
-        return len(_ENC.encode(text))
+        # disallowed_special=(): text like "<|endoftext|>" in a document is ordinary
+        # text here; by default tiktoken raises ValueError on it.
+        return len(_ENC.encode(text, disallowed_special=()))
 except Exception:  # pragma: no cover - tiktoken optional fallback
     def _ntokens(text: str) -> int:
         """Approximate token count (~4 characters per token)."""
@@ -42,22 +44,35 @@ class Chunk:
     index: int
 
 
+def _split_word(word: str, max_tokens: int) -> list[str]:
+    """Halve one unbroken run of characters until every piece fits `max_tokens`.
+
+    Covers text without spaces (Chinese/Japanese/Thai, base64 blobs). The length
+    check first avoids tokenising a huge run only to learn that it is too long.
+    """
+    if len(word) <= 1 or (len(word) <= max_tokens * 16 and _ntokens(word) <= max_tokens):
+        return [word]
+    mid = len(word) // 2
+    return _split_word(word[:mid], max_tokens) + _split_word(word[mid:], max_tokens)
+
+
 def _hard_split(segment: str, max_tokens: int) -> list[str]:
-    """Split an over-long segment into word-bounded pieces under `max_tokens`.
+    """Split an over-long segment into pieces of at most `max_tokens`, at word
+    boundaries where there are any.
 
     Used for pathological inputs (a long line with no sentence/paragraph breaks)
     so a single segment can never produce an oversized chunk.
     """
-    if _ntokens(segment) <= max_tokens:
+    if len(segment) <= max_tokens * 16 and _ntokens(segment) <= max_tokens:
         return [segment]
-    words = segment.split()
+    words = [p for w in segment.split() for p in _split_word(w, max_tokens)]
     pieces: list[str] = []
     cur: list[str] = []
     for w in words:
-        cur.append(w)
-        if _ntokens(" ".join(cur)) >= max_tokens:
+        if cur and _ntokens(" ".join([*cur, w])) > max_tokens:
             pieces.append(" ".join(cur))
             cur = []
+        cur.append(w)
     if cur:
         pieces.append(" ".join(cur))
     return pieces
@@ -104,7 +119,9 @@ def chunk_text(text: str, chunk_size: int = 800, overlap: int = 120) -> list[Chu
             carry_tokens = 0
             for s in reversed(cur):
                 t = _ntokens(s)
-                if carry_tokens + t > overlap:
+                # Stop at the overlap budget, or when the carried text plus the next
+                # segment would no longer fit in one chunk.
+                if carry_tokens + t > overlap or carry_tokens + t + seg_tokens > chunk_size:
                     break
                 carry.insert(0, s)
                 carry_tokens += t

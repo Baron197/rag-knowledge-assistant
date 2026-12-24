@@ -57,7 +57,8 @@ def load_documents(docs_dir: Path) -> list[tuple[str, str]]:
     docs: list[tuple[str, str]] = []
     for path in sorted(docs_dir.rglob("*")):
         if path.is_file() and path.suffix.lower() in {".md", ".txt", ".html", ".htm", ".pdf"}:
-            text = _read_file(path).strip()
+            # PDFs can yield NUL characters, which Postgres refuses to store.
+            text = _read_file(path).replace("\x00", "").strip()
             if text:
                 docs.append((path.relative_to(docs_dir).as_posix(), text))
     return docs
@@ -66,47 +67,36 @@ def load_documents(docs_dir: Path) -> list[tuple[str, str]]:
 def ingest(settings: Settings | None = None, reset: bool = False, batch: int = 64) -> int:
     """Build the index: load -> chunk -> embed (in batches of `batch`) -> store.
 
-    With `reset=True` the store is cleared first (avoids duplicates). Returns the
-    number of chunks indexed.
+    With `reset=True` the store is emptied before the new chunks go in, so chunks of
+    deleted or shortened documents don't linger. Everything is embedded BEFORE the
+    store is touched: if reading or embedding fails (a bad file, an API error), the
+    previous index stays intact. Returns the number of chunks indexed.
     """
     settings = settings or get_settings()
     embedder = get_embedder(settings)
-    dim = getattr(embedder, "dim", 256)  # embedding size, used to init pgvector
-    store = get_vector_store(settings, dim)
-    if reset:
-        store.reset()
 
     documents = load_documents(settings.docs_dir)
     if not documents:
         print(f"No documents found in {settings.docs_dir}")
-        return 0
 
-    # Accumulate chunks and embed them in batches for efficiency.
-    pending: list[Doc] = []
-    texts: list[str] = []
-    n_chunks = 0
+    # Each chunk gets a stable id like "02-authentication.md::3".
+    chunks = [
+        Doc(id=f"{source}::{ch.index}", text=ch.text, source=source, chunk_index=ch.index)
+        for source, text in documents
+        for ch in chunk_text(text, settings.chunk_size, settings.chunk_overlap)
+    ]
+    # Embed in batches (one API call per batch).
+    batches = [chunks[i:i + batch] for i in range(0, len(chunks), batch)]
+    embedded = [(docs, embedder.embed([d.text for d in docs])) for docs in batches]
 
-    def flush() -> None:
-        """Embed and store the currently accumulated batch, then clear it."""
-        nonlocal pending, texts, n_chunks
-        if not pending:
-            return
-        embeddings = embedder.embed(texts)
-        store.add(pending, embeddings)
-        n_chunks += len(pending)
-        pending, texts = [], []
+    # Only now touch the store. `dim` (the embedding size) is used to init pgvector.
+    store = get_vector_store(settings, getattr(embedder, "dim", 256))
+    if reset:
+        store.reset()
+    for docs, vectors in embedded:
+        store.add(docs, vectors)
 
-    for source, text in documents:
-        for ch in chunk_text(text, settings.chunk_size, settings.chunk_overlap):
-            # Each chunk gets a stable id like "02-authentication.md::3".
-            pending.append(
-                Doc(id=f"{source}::{ch.index}", text=ch.text, source=source, chunk_index=ch.index)
-            )
-            texts.append(ch.text)
-            if len(pending) >= batch:
-                flush()
-    flush()  # store any remaining partial batch
-
+    n_chunks = len(chunks)
     print(f"Ingested {n_chunks} chunks from {len(documents)} documents into '{settings.vector_backend}'.")
     return n_chunks
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 import hmac
 import html
 import os
+import re
 
 import altair as alt
 import requests
@@ -495,6 +496,55 @@ def get_metrics() -> dict:
     return st.session_state.get("metrics") or {}
 
 
+# A fenced block or an inline code span (group 2 / group 3 hold the code itself).
+_CODE_RE = re.compile(r"(`{3,})(.*?)\1|`([^`\n]+)`", re.DOTALL)
+_MD_SPECIAL_RE = re.compile(r"[\\`*_~$\[\]:]")
+
+
+def _entity(m: re.Match) -> str:
+    """A character as an HTML entity, so Markdown shows it instead of acting on it."""
+    return f"&#{ord(m.group())};"
+
+
+def escape_math(text: str) -> str:
+    """Escape `$` outside code: Streamlit reads "$0 ... $49" as a LaTeX formula, which
+    garbles prices. For Markdown rendered without unsafe_allow_html."""
+    out, pos = [], 0
+    for m in _CODE_RE.finditer(text):
+        out += [text[pos:m.start()].replace("$", "\\$"), m.group()]
+        pos = m.end()
+    return "".join([*out, text[pos:].replace("$", "\\$")])
+
+
+def answer_html(answer: str, citations: list[dict]) -> str:
+    """XSS-safe Markdown + HTML for an answer: everything is escaped, the literal [n]
+    citation markers are tinted, and `$` stays a dollar sign.
+
+    Markdown (bold, lists) still renders. Code is emitted as an escaped <code> element:
+    inside a Markdown code span the entities would show up literally ("&lt;key&gt;").
+    """
+    def prose(text: str) -> str:
+        safe = html.escape(text, quote=False).replace("$", "&#36;").replace("`", "&#96;")
+        for c in citations:
+            marker = f"[{c['n']}]"
+            safe = safe.replace(marker, f'<span class="cite">{marker}</span>')
+        return safe
+
+    def code(m: re.Match) -> str:
+        body = m.group(2) if m.group(1) else m.group(3)
+        if m.group(1) and "\n" in body:   # a real fenced block (first line = language)
+            body = html.escape(body.split("\n", 1)[1].rstrip(), quote=False)
+            return f"\n\n<pre><code>{body}</code></pre>\n\n"
+        body = _MD_SPECIAL_RE.sub(_entity, html.escape(body.strip(), quote=False))
+        return f"<code>{body}</code>"
+
+    out, pos = [], 0
+    for m in _CODE_RE.finditer(answer):
+        out += [prose(answer[pos:m.start()]), code(m)]
+        pos = m.end()
+    return "".join([*out, prose(answer[pos:])])
+
+
 def error_detail(resp: requests.Response) -> str:
     """Human-readable error text from an API response (string or 422 list `detail`)."""
     try:
@@ -556,7 +606,7 @@ def require_auth() -> None:
         pw = st.text_input("Password", type="password", placeholder="Access password")
         submitted = st.form_submit_button("Sign in", type="primary")
     if submitted:
-        if hmac.compare_digest(pw, APP_PASSWORD):
+        if hmac.compare_digest(pw.encode(), APP_PASSWORD.encode()):
             st.session_state.authed = True
             st.rerun()
         else:
