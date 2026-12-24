@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from datetime import timedelta
 
 import altair as alt
 import common
@@ -109,7 +110,13 @@ def range_filter(label: str, series: pd.Series, is_int: bool = False):
         return None
     if is_int:
         return st.slider(label, int(lo), int(hi), (int(lo), int(hi)))
-    return st.slider(label, lo, hi, (lo, hi))
+    # A step that fits the data: the default (0.01) is larger than a whole query's cost.
+    digits = max(0, 2 - math.floor(math.log10(hi - lo)))
+    step = 10.0 ** -digits
+    lo = round(math.floor(lo / step) * step, digits)
+    hi = round(math.ceil(hi / step) * step, digits)
+    low, high = st.slider(label, lo, hi, (lo, hi), step=step, format=f"%.{digits}f")
+    return low - step / 1000, high + step / 1000  # absorb float rounding at the ends
 
 
 # --- Filters (sidebar) --------------------------------------------------------
@@ -122,10 +129,13 @@ with st.sidebar:
     time_range = None
     tmin, tmax = df["ts"].min(), df["ts"].max()
     if tmax > tmin:
+        # Whole seconds and a 1 s step: Streamlit's default step (15 min, or a day for a
+        # longer log) can't select inside a short session or get back to the last query.
+        lo, hi = tmin.floor("s").to_pydatetime(), tmax.ceil("s").to_pydatetime()
         time_range = st.slider(
-            "Time range",
-            min_value=tmin.to_pydatetime(), max_value=tmax.to_pydatetime(),
-            value=(tmin.to_pydatetime(), tmax.to_pydatetime()), format="MM/DD HH:mm",
+            "Time range", min_value=lo, max_value=hi, value=(lo, hi),
+            step=timedelta(seconds=1),
+            format="HH:mm:ss" if hi - lo < timedelta(days=1) else "MM/DD HH:mm",
         )
 
     lat_range = range_filter("Latency (ms)", df["latency_ms"])
