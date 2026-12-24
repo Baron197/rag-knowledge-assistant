@@ -21,3 +21,4 @@ pgvector>=0.2.5
 # Generation-quality metrics (pulls datasets/pandas transitively)
 ragas>=0.1.9,<0.2
 datasets>=2.19
+pyarrow<26                # 26+ needs NumPy 2, but ragas 0.1 keeps NumPy at 1.x
