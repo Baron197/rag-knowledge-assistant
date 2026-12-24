@@ -75,7 +75,8 @@ def to_frame(records: list[dict]) -> pd.DataFrame:
         gen = float(t.get("generation", 0.0))
         preview = (x.get("answer_preview", "") or "")
         out.append({
-            "ts": pd.to_datetime(x.get("ts", 0), unit="s"),
+            # Whole microseconds, like the time slider; finer times would hide the newest row.
+            "ts": pd.to_datetime(x.get("ts", 0), unit="s").floor("us"),
             "question": x.get("question", ""),
             "searched_as": x.get("standalone_question") or x.get("question", ""),
             "answer_preview": preview,

@@ -244,8 +244,9 @@ And on the real OpenAI runs above, where the **LLM** does the rewrite:
 > without history but second with it. The rewrite is correct (*"…the per-second
 > rate limit on the Growth plan?"*), but carrying *"Growth plan"* pulls the billing
 > doc just above the rate-limits doc, because each short doc here is indexed as a
-> single chunk (the LangChain twin, with smaller chunks, ranks it first). A
-> history-aware rewrite is a net win, not a free one — which is why it is measured.
+> single chunk. (The LangChain twin ranks the right doc first for the same rewritten
+> question. It also has one chunk per document, but its splitter keeps line breaks.)
+> A history-aware rewrite is a net win, not a free one — which is why it is measured.
 
 **Retrieval A/B — vector vs hybrid** on real OpenAI embeddings (`python -m eval.run_eval --compare`
 → [`compare-20260708T041312Z.md`](eval/results/compare-20260708T041312Z.md)):
@@ -412,7 +413,7 @@ Dockerfile*         images for the API, the UI and the eval harness (docker-comp
 
 ## Testing & CI
 
-- **Tests** (`pytest`, 63) run end-to-end on the keyless path — fast,
+- **Tests** (`pytest`, 64) run end-to-end on the keyless path — fast,
   deterministic, no network or API key (the 2 Hugging Face tests skip unless
   the optional HF deps are installed).
 - **Lint** (`ruff`) enforces style and import hygiene.

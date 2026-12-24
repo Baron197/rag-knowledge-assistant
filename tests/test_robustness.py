@@ -123,3 +123,27 @@ def test_k_slider_keeps_every_change(monkeypatch):
     for value in (8, 12, 3):
         at.slider[0].set_value(value).run()
         assert at.session_state.k == value
+
+
+def test_analytics_shows_every_query_without_a_filter(monkeypatch):
+    """The time slider has microseconds, traces are finer: no row may fall off the end."""
+    import requests
+    from streamlit.testing.v1 import AppTest
+
+    rows = [{"ts": 1793212345.1234567 + i * 60.0000007, "question": f"q{i}",
+             "timings_ms": {"retrieval": 1.0 + i, "generation": 2.0}} for i in range(5)]
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"queries": rows}
+
+    common = _ui_common(monkeypatch)
+    monkeypatch.setattr(common, "APP_PASSWORD", "")
+    monkeypatch.setattr(common, "get_health", lambda: {"status": "ok"})
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Reply())
+    at = AppTest.from_file(str(ROOT / "ui" / "views" / "analytics.py"), default_timeout=60).run()
+    assert not at.exception
+    assert any("Showing **5** of 5" in c.value for c in at.caption)
