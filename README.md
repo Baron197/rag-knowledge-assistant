@@ -105,7 +105,7 @@ Sources:
    [1] 02-authentication.md
    [2] 06-troubleshooting.md
 
-mode: hybrid · ~1.2 s · ~$0.0004 · 4 context passages
+mode: hybrid · ~1.4 s · ~$0.00016 · 4 context passages
 ```
 
 A follow-up uses the conversation to work out what *it* refers to, then searches
@@ -181,8 +181,8 @@ keyless numbers are deterministic — CI reproduces them on every run, and that 
 is the gate.
 
 **Real OpenAI path** — `llm=openai · embedding=openai · k=4`, one run per retrieval
-mode ([vector](eval/results/eval-20261029T030407Z.md) ·
-[hybrid](eval/results/eval-20261029T030606Z.md)):
+mode ([vector](eval/results/eval-20261225T033603Z.md) ·
+[hybrid](eval/results/eval-20261225T033600Z.md)):
 
 | | vector | hybrid |
 |---|---|---|
@@ -190,20 +190,36 @@ mode ([vector](eval/results/eval-20261029T030407Z.md) ·
 | Recall@1 | **1.0** | 0.957 |
 | MRR | **1.0** | 0.978 |
 | Refusal accuracy (out-of-scope) | **1.0** | **1.0** |
-| Ragas faithfulness | 0.955 | 0.970 |
-| Ragas answer_relevancy | 0.917 | 0.964 |
-| Ragas context_precision | 0.964 | 0.975 |
+| Ragas faithfulness | 1.0 | 1.0 |
+| Ragas answer_relevancy | 0.926 | 0.93 |
+| Ragas context_precision | 0.993 | 0.978 |
 | Ragas context_recall | 1.0 | 1.0 |
 
-> These runs used `gpt-4o-mini`, the default at the time. OpenAI retires it on
-> 14 January 2027, so the default is now `gpt-6-luna` ($0.10 / $0.50 per million
-> tokens). The single-question retrieval scores come from the embeddings, not from it.
+**`gpt-4o-mini` vs `gpt-6-luna`.** OpenAI retires `gpt-4o-mini` on 14 January 2027, so
+the default moved to `gpt-6-luna`. Both models ran the same evaluation:
 
-Averages: **~$0.00023 / query**, ~1.5–1.8 s latency. The hybrid run reproduces the
-earlier committed one ([`eval-20260705T085510Z.md`](eval/results/eval-20260705T085510Z.md),
-on pgvector) exactly on retrieval — Recall@1 0.957, MRR 0.978 — while its Ragas
-scores moved by about a hundredth: an LLM judge is noisy at that scale, so don't
-read small Ragas gaps between runs (or modes) as signal.
+| | vector: 4o-mini | vector: 6-luna | hybrid: 4o-mini | hybrid: 6-luna |
+|---|---|---|---|---|
+| Recall@1 | 1.000 | 1.000 | 0.957 | 0.957 |
+| Follow-ups with history, Recall@1 | 0.857 | 1.000 | 0.857 | 1.000 |
+| Avg words per answer | 30.8 | 23.4 | 31.6 | 23.0 |
+| Avg cost / query | $0.000232 | $0.000157 | $0.000232 | $0.000156 |
+| Avg latency / query | 1787 ms | 1414 ms | 1464 ms | 1491 ms |
+
+| Vector mode, both judged by `gpt-6-luna` | 4o-mini answers | 6-luna answers |
+|---|---|---|
+| Ragas faithfulness | 0.989 | 1.000 |
+| Ragas answer_relevancy | 0.945 | 0.926 |
+
+Quality is a tie and the cost drops by about a third. The Ragas scores compare fairly only
+with one judge, so the old answers were scored again by the new one.
+[Full comparison](eval/results/models-gpt-4o-mini-vs-gpt-6-luna.md).
+
+Averages: **~$0.00016 / query**, ~1.4–1.5 s latency. The hybrid run reproduces the
+earlier `gpt-4o-mini` one ([`eval-20260705T085510Z.md`](eval/results/eval-20260705T085510Z.md),
+on pgvector) exactly on retrieval — Recall@1 0.957, MRR 0.978. An LLM judge is
+noisy by a few hundredths, so don't read small Ragas gaps between runs (or modes) as
+signal.
 
 **Keyless run** (`fake` providers — validates the retrieval / cost / latency
 plumbing end-to-end, offline at $0; this is the run the CI gate enforces):
@@ -214,7 +230,7 @@ plumbing end-to-end, offline at $0; this is the run the CI gate enforces):
 | Recall@1 | 0.78 |
 | MRR | 0.87 |
 | Avg cost / query | $0.00 |
-| Tests | 63 passing (2 need the optional HF deps and skip in CI) |
+| Tests | 65 passing (2 need the optional HF deps and skip in CI) |
 
 **Follow-up questions** — 7 multi-turn conversations
 ([`eval/golden_multiturn.jsonl`](eval/golden_multiturn.jsonl)), each scored
@@ -237,20 +253,17 @@ And on the real OpenAI runs above, where the **LLM** does the rewrite:
 | Metric | vector: without → with history | hybrid: without → with history |
 |---|---|---|
 | Context recall@k | 1.0 → 1.0 | 1.0 → 1.0 |
-| Recall@1 | 0.857 → 0.857 | 0.571 → **0.857** |
-| MRR | 0.905 → **0.929** | 0.786 → **0.929** |
+| Recall@1 | 0.857 → **1.0** | 0.571 → **1.0** |
+| MRR | 0.905 → **1.0** | 0.786 → **1.0** |
 
 > Semantic embeddings already rank most follow-ups first without any history
 > (vector: 6 of 7), so the gain is smaller than on the keyless tier. It is largest
 > in hybrid mode, where the keyword half has little to match in a pronoun-heavy
-> question such as *"Does deleting it take effect immediately?"* (rank 2 → 1). One
-> question moves the other way: *"What happens if I go over it?"* ranks first
-> without history but second with it. The rewrite is correct (*"…the per-second
-> rate limit on the Growth plan?"*), but carrying *"Growth plan"* pulls the billing
-> doc just above the rate-limits doc, because each short doc here is indexed as a
-> single chunk. (The LangChain twin ranks the right doc first for the same rewritten
-> question. It also has one chunk per document, but its splitter keeps line breaks.)
-> A history-aware rewrite is a net win, not a free one — which is why it is measured.
+> question such as *"Does deleting it take effect immediately?"* (rank 2 → 1). The
+> wording of the rewrite matters: in the `gpt-4o-mini` runs, *"What happens if I go over
+> it?"* dropped from rank 1 to 2, because its rewrite pulled the billing doc just above
+> the rate-limits doc. `gpt-6-luna` words it differently and stays at rank 1. With 7
+> conversations, one question is worth 0.143, so read this as a check, not a ranking.
 
 **Retrieval A/B — vector vs hybrid** on real OpenAI embeddings (`python -m eval.run_eval --compare`
 → [`compare-20260708T041312Z.md`](eval/results/compare-20260708T041312Z.md)):

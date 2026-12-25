@@ -164,7 +164,7 @@ if health is None:
     st.stop()
 
 # --- Load reports -------------------------------------------------------------
-top = st.columns([1, 0.16])
+top = st.columns([1, 0.26])
 with top[1]:
     if st.button(":material/refresh: Refresh", use_container_width=True):
         st.rerun()
@@ -375,7 +375,7 @@ for r in reversed(eval_runs):   # chronological
         trend.append({
             "run": pd.to_datetime(r.get("timestamp"), format="%Y%m%dT%H%M%SZ", errors="coerce"),
             sel: float(val),
-            "providers": f"{p.get('llm', '?')}/{p.get('embedding', '?')}",
+            "providers": f"{p.get('llm_model') or p.get('llm', '?')}/{p.get('embedding', '?')}",
         })
 trend_df = pd.DataFrame(trend)
 if not trend_df.empty:   # guard: an empty list has no "run" column to dropna on

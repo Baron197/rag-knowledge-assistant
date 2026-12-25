@@ -1,0 +1,831 @@
+{
+  "timestamp": "20261225T033603Z",
+  "providers": {
+    "llm": "openai",
+    "llm_model": "gpt-6-luna",
+    "embedding": "openai",
+    "vector_backend": "numpy",
+    "retrieval_mode": "vector",
+    "top_k": 4
+  },
+  "retrieval_metrics": {
+    "context_recall_at_k": 1.0,
+    "recall_at_1": 1.0,
+    "mrr": 1.0,
+    "refusal_accuracy": 1.0,
+    "answerable_questions": 23,
+    "refusal_questions": 5,
+    "avg_cost_usd": 0.00015691,
+    "avg_latency_ms": 1414.1
+  },
+  "ragas_metrics": {
+    "faithfulness": 1.0,
+    "answer_relevancy": 0.926,
+    "context_precision": 0.993,
+    "context_recall": 1.0
+  },
+  "per_question": [
+    {
+      "question": "How do I send my first message with Nimbus?",
+      "answer": "1. Create a Nimbus account and verify your email; unverified accounts are in sandbox mode, so messages are logged but not delivered. [1]\n2. In the dashboard, go to **Settings \u2192 API Keys** and copy your test API key. [1]\n3. Send a `POST` request to `https://api.nimbus.dev/v1/messages` with `Authorization: Bearer <your-test-key>` and JSON fields `channel`, `to`, and `body`. [1][4]\n4. A successful request returns **HTTP 202 Accepted** with a `message_id`. Test-key messages appear in **Logs** but aren\u2019t delivered to real recipients. [1]",
+      "ground_truth": "Copy your test API key from Settings -> API Keys, then POST to https://api.nimbus.dev/v1/messages with the key in the Authorization header and channel, to, and body fields in the JSON.",
+      "expected_sources": [
+        "01-getting-started.md"
+      ],
+      "retrieved_sources": [
+        "01-getting-started.md",
+        "04-webhooks.md",
+        "03-rate-limits.md",
+        "02-authentication.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.0002089,
+      "latency_ms": 2843.5
+    },
+    {
+      "question": "What does the Free plan include?",
+      "answer": "The Free plan costs $0 per month and includes 1,000 messages per month and community support. [1]",
+      "ground_truth": "The Free plan is $0/month and includes 1,000 messages per month with community support.",
+      "expected_sources": [
+        "01-getting-started.md",
+        "05-billing-plans.md"
+      ],
+      "retrieved_sources": [
+        "05-billing-plans.md",
+        "01-getting-started.md",
+        "03-rate-limits.md",
+        "06-troubleshooting.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00015214,
+      "latency_ms": 1160.2
+    },
+    {
+      "question": "How do I rotate a leaked API key?",
+      "answer": "Delete the leaked key immediately from **Settings \u2192 API Keys**; deletion takes effect right away. Create a replacement key, update your secret manager, and redeploy. There\u2019s no way to reset the same key string\u2014rotation creates a new value. [1]",
+      "ground_truth": "Create a new key, deploy it, then delete the old key from Settings -> API Keys. Deletion is immediate; there is no reset that keeps the same string.",
+      "expected_sources": [
+        "02-authentication.md"
+      ],
+      "retrieved_sources": [
+        "02-authentication.md",
+        "06-troubleshooting.md",
+        "01-getting-started.md",
+        "03-rate-limits.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00016808,
+      "latency_ms": 1397.1
+    },
+    {
+      "question": "What HTTP status is returned when a request has no valid API key?",
+      "answer": "HTTP `401 Unauthorized` is returned when a request has no valid API key. [1]",
+      "ground_truth": "HTTP 401 Unauthorized.",
+      "expected_sources": [
+        "02-authentication.md",
+        "06-troubleshooting.md"
+      ],
+      "retrieved_sources": [
+        "02-authentication.md",
+        "06-troubleshooting.md",
+        "03-rate-limits.md",
+        "01-getting-started.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00015168,
+      "latency_ms": 1258.8
+    },
+    {
+      "question": "What is the difference between test and live keys?",
+      "answer": "Test keys (`nk_test_\u2026`) operate in sandbox mode: requests are validated and logged, but messages are never delivered to real recipients. Live keys (`nk_live_\u2026`) send real messages, which count against your plan quota and billing. [1]",
+      "ground_truth": "Test keys (nk_test_) run in sandbox mode and are logged but not delivered; live keys (nk_live_) send real messages and count against quota and billing.",
+      "expected_sources": [
+        "02-authentication.md"
+      ],
+      "retrieved_sources": [
+        "02-authentication.md",
+        "06-troubleshooting.md",
+        "01-getting-started.md",
+        "04-webhooks.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.0001664,
+      "latency_ms": 1409.8
+    },
+    {
+      "question": "What is the per-second rate limit on the Growth plan?",
+      "answer": "The Growth plan allows 50 requests per second. [1]",
+      "ground_truth": "50 requests per second.",
+      "expected_sources": [
+        "03-rate-limits.md"
+      ],
+      "retrieved_sources": [
+        "03-rate-limits.md",
+        "05-billing-plans.md",
+        "06-troubleshooting.md",
+        "01-getting-started.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00014724,
+      "latency_ms": 1070.1
+    },
+    {
+      "question": "How should clients handle a 429 response?",
+      "answer": "Wait for the duration specified in the `Retry-After` header, then retry with exponential backoff. A 429 message is not queued, so resend it. [1][2]",
+      "ground_truth": "Respect the Retry-After header and back off exponentially before retrying. Messages that get a 429 are not queued and must be resent.",
+      "expected_sources": [
+        "03-rate-limits.md",
+        "06-troubleshooting.md"
+      ],
+      "retrieved_sources": [
+        "03-rate-limits.md",
+        "06-troubleshooting.md",
+        "05-billing-plans.md",
+        "02-authentication.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00015788,
+      "latency_ms": 1275.1
+    },
+    {
+      "question": "Which rate-limit headers does Nimbus return?",
+      "answer": "Nimbus returns these rate-limit headers on every response: `X-RateLimit-Limit` (per-second ceiling), `X-RateLimit-Remaining` (requests left in the current window), and `X-RateLimit-Reset` (seconds until the window resets). [1]",
+      "ground_truth": "X-RateLimit-Limit, X-RateLimit-Remaining, and X-RateLimit-Reset.",
+      "expected_sources": [
+        "03-rate-limits.md"
+      ],
+      "retrieved_sources": [
+        "03-rate-limits.md",
+        "02-authentication.md",
+        "04-webhooks.md",
+        "01-getting-started.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00016766,
+      "latency_ms": 1366.6
+    },
+    {
+      "question": "What webhook events does Nimbus emit?",
+      "answer": "Nimbus emits these webhook events: `message.queued` (accepted and waiting to send), `message.delivered` (confirmed delivered), `message.bounced` (permanently failed), and `message.opened` (recipient opened the email; email channel only). [1]",
+      "ground_truth": "message.queued, message.delivered, message.bounced, and message.opened.",
+      "expected_sources": [
+        "04-webhooks.md"
+      ],
+      "retrieved_sources": [
+        "04-webhooks.md",
+        "01-getting-started.md",
+        "02-authentication.md",
+        "03-rate-limits.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00016704,
+      "latency_ms": 1522.7
+    },
+    {
+      "question": "How long does Nimbus retry failed webhook deliveries?",
+      "answer": "Nimbus retries failed webhook deliveries with exponential backoff for up to 24 hours. [1]",
+      "ground_truth": "It retries with exponential backoff for up to 24 hours, after which the endpoint is automatically disabled and the owner is emailed.",
+      "expected_sources": [
+        "04-webhooks.md"
+      ],
+      "retrieved_sources": [
+        "04-webhooks.md",
+        "01-getting-started.md",
+        "03-rate-limits.md",
+        "06-troubleshooting.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00014468,
+      "latency_ms": 1342.6
+    },
+    {
+      "question": "How do I verify a webhook is really from Nimbus?",
+      "answer": "Verify the `X-Nimbus-Signature` header on each webhook request by checking the HMAC-SHA256 signature of the raw request body using your webhook signing secret. Do this before trusting the payload to prevent spoofed events. The secret is on the Webhooks settings page and can be rotated independently of your API keys. [1]",
+      "ground_truth": "Verify the X-Nimbus-Signature header, which is an HMAC-SHA256 of the raw body computed with your webhook signing secret.",
+      "expected_sources": [
+        "04-webhooks.md"
+      ],
+      "retrieved_sources": [
+        "04-webhooks.md",
+        "01-getting-started.md",
+        "02-authentication.md",
+        "06-troubleshooting.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00017502,
+      "latency_ms": 1516.4
+    },
+    {
+      "question": "How much does the Growth plan cost and what are overage charges?",
+      "answer": "The Growth plan costs **$49 per month** and includes **100,000 messages**. Additional messages cost **$0.40 per 1,000**, added to your next invoice. [1]",
+      "ground_truth": "Growth is $49/month with 100,000 messages included; additional messages cost $0.40 per 1,000.",
+      "expected_sources": [
+        "05-billing-plans.md"
+      ],
+      "retrieved_sources": [
+        "05-billing-plans.md",
+        "03-rate-limits.md",
+        "06-troubleshooting.md",
+        "01-getting-started.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00016198,
+      "latency_ms": 1268.1
+    },
+    {
+      "question": "How is message usage counted when one request has many recipients?",
+      "answer": "Each outbound message to one recipient counts as one message, regardless of channel. So a single request sent to 50 recipients counts as 50 messages. [1]",
+      "ground_truth": "Each recipient counts as one message, so a request fanning out to 50 recipients counts as 50 messages. Test-key messages are never billed.",
+      "expected_sources": [
+        "05-billing-plans.md"
+      ],
+      "retrieved_sources": [
+        "05-billing-plans.md",
+        "03-rate-limits.md",
+        "01-getting-started.md",
+        "06-troubleshooting.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00015724,
+      "latency_ms": 1425.5
+    },
+    {
+      "question": "What happens when I hit my monthly spend cap?",
+      "answer": "Once you hit your monthly spend cap, further live sends return HTTP `402 Payment Required` until the next billing cycle or until you raise the cap. You can change the cap under **Settings \u2192 Billing**. [1]",
+      "ground_truth": "Live sends return HTTP 402 Payment Required until the next billing cycle or until you raise the cap.",
+      "expected_sources": [
+        "05-billing-plans.md",
+        "06-troubleshooting.md"
+      ],
+      "retrieved_sources": [
+        "05-billing-plans.md",
+        "03-rate-limits.md",
+        "06-troubleshooting.md",
+        "01-getting-started.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.000163,
+      "latency_ms": 1580.3
+    },
+    {
+      "question": "Why are my messages not being delivered?",
+      "answer": "If you\u2019re using a test API key (`nk_test_\u2026`), messages appear in the Logs tab but are never delivered. Switch to a live key and verify your account email; unverified accounts remain in sandbox mode, where messages are logged but not delivered. [1][2]",
+      "ground_truth": "You are likely using a test key, which logs messages but never delivers them. Switch to a live key and verify your account email.",
+      "expected_sources": [
+        "01-getting-started.md",
+        "06-troubleshooting.md"
+      ],
+      "retrieved_sources": [
+        "06-troubleshooting.md",
+        "01-getting-started.md",
+        "05-billing-plans.md",
+        "04-webhooks.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00016796,
+      "latency_ms": 1260.0
+    },
+    {
+      "question": "Do downgrades take effect immediately?",
+      "answer": "No. Downgrades take effect at the start of your next billing cycle, so you keep paid features until then. [1]",
+      "ground_truth": "No. Downgrades take effect at the start of the next billing cycle, while upgrades take effect immediately and are prorated.",
+      "expected_sources": [
+        "05-billing-plans.md"
+      ],
+      "retrieved_sources": [
+        "05-billing-plans.md",
+        "03-rate-limits.md",
+        "02-authentication.md",
+        "01-getting-started.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00015734,
+      "latency_ms": 1430.3
+    },
+    {
+      "question": "Are messages sent with a test key delivered to real recipients?",
+      "answer": "No. Messages sent with a test key are logged but never delivered to real recipients. [1][3]",
+      "ground_truth": "No. Test-key messages appear in the Logs tab but are never delivered.",
+      "expected_sources": [
+        "01-getting-started.md",
+        "02-authentication.md"
+      ],
+      "retrieved_sources": [
+        "01-getting-started.md",
+        "06-troubleshooting.md",
+        "02-authentication.md",
+        "05-billing-plans.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00015684,
+      "latency_ms": 1444.6
+    },
+    {
+      "question": "What response code does a successful send return?",
+      "answer": "A successful send returns HTTP `202 Accepted`. [1]",
+      "ground_truth": "HTTP 202 Accepted, with a message_id for tracking.",
+      "expected_sources": [
+        "01-getting-started.md"
+      ],
+      "retrieved_sources": [
+        "01-getting-started.md",
+        "06-troubleshooting.md",
+        "03-rate-limits.md",
+        "04-webhooks.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00014118,
+      "latency_ms": 1287.3
+    },
+    {
+      "question": "Can I restrict an API key to only the email channel?",
+      "answer": "Yes. Nimbus supports scoped API keys that can be restricted to specific channels, such as email only. [1]",
+      "ground_truth": "Yes. Nimbus supports scoped keys that can be restricted to specific channels, such as email only.",
+      "expected_sources": [
+        "02-authentication.md"
+      ],
+      "retrieved_sources": [
+        "02-authentication.md",
+        "06-troubleshooting.md",
+        "03-rate-limits.md",
+        "01-getting-started.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00015344,
+      "latency_ms": 1132.9
+    },
+    {
+      "question": "Why are email opens not being tracked?",
+      "answer": "Email opens are tracked only for the email channel, and only when the recipient loads images. Plain-text emails or recipients with images disabled won\u2019t generate `message.opened` events. [1]",
+      "ground_truth": "Open tracking is email-only and requires the recipient to load images; plain-text emails or blocked images produce no message.opened events.",
+      "expected_sources": [
+        "04-webhooks.md",
+        "06-troubleshooting.md"
+      ],
+      "retrieved_sources": [
+        "06-troubleshooting.md",
+        "04-webhooks.md",
+        "01-getting-started.md",
+        "05-billing-plans.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00015846,
+      "latency_ms": 1687.6
+    },
+    {
+      "question": "What rate-limiting algorithm does Nimbus use?",
+      "answer": "Nimbus uses a token-bucket algorithm, which tolerates short bursts above the per-second rate as long as the average stays within the limit. [1]",
+      "ground_truth": "A token-bucket algorithm, which tolerates short bursts as long as the average stays within budget.",
+      "expected_sources": [
+        "03-rate-limits.md"
+      ],
+      "retrieved_sources": [
+        "03-rate-limits.md",
+        "02-authentication.md",
+        "04-webhooks.md",
+        "01-getting-started.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00015438,
+      "latency_ms": 1422.8
+    },
+    {
+      "question": "How quickly must my webhook endpoint respond?",
+      "answer": "Your webhook endpoint must respond with HTTP `200` within 5 seconds. [1]",
+      "ground_truth": "It must return HTTP 200 within 5 seconds, otherwise the delivery is treated as failed.",
+      "expected_sources": [
+        "04-webhooks.md"
+      ],
+      "retrieved_sources": [
+        "04-webhooks.md",
+        "06-troubleshooting.md",
+        "03-rate-limits.md",
+        "01-getting-started.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00014406,
+      "latency_ms": 1317.9
+    },
+    {
+      "question": "What is the uptime SLA on the Scale plan?",
+      "answer": "The Scale plan includes a 99.95% uptime SLA. [1]",
+      "ground_truth": "99.95% uptime.",
+      "expected_sources": [
+        "05-billing-plans.md"
+      ],
+      "retrieved_sources": [
+        "05-billing-plans.md",
+        "03-rate-limits.md",
+        "02-authentication.md",
+        "06-troubleshooting.md"
+      ],
+      "refusal_question": false,
+      "correct": true,
+      "first_relevant_rank": 1,
+      "cost_usd": 0.00014702,
+      "latency_ms": 1382.0
+    },
+    {
+      "question": "What does Nimbus integrate with Salesforce for CRM sync?",
+      "answer": "I don't have enough information in the documentation to answer that.",
+      "ground_truth": "I don't have enough information in the documentation to answer that.",
+      "expected_sources": [],
+      "retrieved_sources": [
+        "01-getting-started.md",
+        "04-webhooks.md",
+        "03-rate-limits.md",
+        "02-authentication.md"
+      ],
+      "refusal_question": true,
+      "correct": true,
+      "first_relevant_rank": null,
+      "cost_usd": 0.0001449,
+      "latency_ms": 1305.7
+    },
+    {
+      "question": "What is the CEO of Nimbus's phone number?",
+      "answer": "I don't have enough information in the documentation to answer that.",
+      "ground_truth": "I don't have enough information in the documentation to answer that.",
+      "expected_sources": [],
+      "retrieved_sources": [
+        "01-getting-started.md",
+        "04-webhooks.md",
+        "03-rate-limits.md",
+        "02-authentication.md"
+      ],
+      "refusal_question": true,
+      "correct": true,
+      "first_relevant_rank": null,
+      "cost_usd": 0.0001449,
+      "latency_ms": 1180.7
+    },
+    {
+      "question": "Where are Nimbus's data centers located?",
+      "answer": "I don't have enough information in the documentation to answer that.",
+      "ground_truth": "I don't have enough information in the documentation to answer that.",
+      "expected_sources": [],
+      "retrieved_sources": [
+        "04-webhooks.md",
+        "01-getting-started.md",
+        "03-rate-limits.md",
+        "02-authentication.md"
+      ],
+      "refusal_question": true,
+      "correct": true,
+      "first_relevant_rank": null,
+      "cost_usd": 0.00014466,
+      "latency_ms": 1448.1
+    },
+    {
+      "question": "Does Nimbus provide an official Python SDK?",
+      "answer": "I don't have enough information in the documentation to answer that.",
+      "ground_truth": "I don't have enough information in the documentation to answer that.",
+      "expected_sources": [],
+      "retrieved_sources": [
+        "04-webhooks.md",
+        "02-authentication.md",
+        "01-getting-started.md",
+        "03-rate-limits.md"
+      ],
+      "refusal_question": true,
+      "correct": true,
+      "first_relevant_rank": null,
+      "cost_usd": 0.00014466,
+      "latency_ms": 1344.0
+    },
+    {
+      "question": "How do I integrate Nimbus with Zapier?",
+      "answer": "I don't have enough information in the documentation to answer that.",
+      "ground_truth": "I don't have enough information in the documentation to answer that.",
+      "expected_sources": [],
+      "retrieved_sources": [
+        "01-getting-started.md",
+        "04-webhooks.md",
+        "03-rate-limits.md",
+        "02-authentication.md"
+      ],
+      "refusal_question": true,
+      "correct": true,
+      "first_relevant_rank": null,
+      "cost_usd": 0.00014478,
+      "latency_ms": 1513.3
+    }
+  ],
+  "followup_metrics": {
+    "questions": 7,
+    "with_history": {
+      "context_recall_at_k": 1.0,
+      "recall_at_1": 1.0,
+      "mrr": 1.0,
+      "avg_cost_usd": 0.00018316
+    },
+    "without_history": {
+      "context_recall_at_k": 1.0,
+      "recall_at_1": 0.857,
+      "mrr": 0.905,
+      "avg_cost_usd": 0.00016612
+    }
+  },
+  "followup_per_question": [
+    {
+      "question": "How do I verify they really came from Nimbus?",
+      "history": [
+        {
+          "role": "user",
+          "content": "What webhook events does Nimbus emit?"
+        },
+        {
+          "role": "assistant",
+          "content": "Nimbus emits message.queued, message.delivered, message.bounced, and message.opened. [1]"
+        }
+      ],
+      "expected_sources": [
+        "04-webhooks.md"
+      ],
+      "with_history": {
+        "searched_as": "How do I verify that webhook events really came from Nimbus?",
+        "retrieved_sources": [
+          "04-webhooks.md",
+          "01-getting-started.md",
+          "02-authentication.md",
+          "06-troubleshooting.md"
+        ],
+        "first_relevant_rank": 1
+      },
+      "without_history": {
+        "searched_as": "How do I verify they really came from Nimbus?",
+        "retrieved_sources": [
+          "04-webhooks.md",
+          "01-getting-started.md",
+          "02-authentication.md",
+          "03-rate-limits.md"
+        ],
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "question": "What happens if I go over it?",
+      "history": [
+        {
+          "role": "user",
+          "content": "What is the per-second rate limit on the Growth plan?"
+        },
+        {
+          "role": "assistant",
+          "content": "The Growth plan allows 50 requests per second. [1]"
+        }
+      ],
+      "expected_sources": [
+        "03-rate-limits.md",
+        "06-troubleshooting.md"
+      ],
+      "with_history": {
+        "searched_as": "What happens if I exceed the Growth plan\u2019s per-second rate limit?",
+        "retrieved_sources": [
+          "03-rate-limits.md",
+          "05-billing-plans.md",
+          "06-troubleshooting.md",
+          "02-authentication.md"
+        ],
+        "first_relevant_rank": 1
+      },
+      "without_history": {
+        "searched_as": "What happens if I go over it?",
+        "retrieved_sources": [
+          "03-rate-limits.md",
+          "05-billing-plans.md",
+          "06-troubleshooting.md",
+          "04-webhooks.md"
+        ],
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "question": "Does deleting it take effect immediately?",
+      "history": [
+        {
+          "role": "user",
+          "content": "How do I rotate a leaked API key?"
+        },
+        {
+          "role": "assistant",
+          "content": "Create a new key, deploy it, then delete the old key from Settings -> API Keys. [1]"
+        }
+      ],
+      "expected_sources": [
+        "02-authentication.md",
+        "06-troubleshooting.md"
+      ],
+      "with_history": {
+        "searched_as": "Does deleting the leaked API key take effect immediately?",
+        "retrieved_sources": [
+          "02-authentication.md",
+          "06-troubleshooting.md",
+          "01-getting-started.md",
+          "05-billing-plans.md"
+        ],
+        "first_relevant_rank": 1
+      },
+      "without_history": {
+        "searched_as": "Does deleting it take effect immediately?",
+        "retrieved_sources": [
+          "05-billing-plans.md",
+          "01-getting-started.md",
+          "02-authentication.md",
+          "03-rate-limits.md"
+        ],
+        "first_relevant_rank": 3
+      }
+    },
+    {
+      "question": "And can I downgrade from it later?",
+      "history": [
+        {
+          "role": "user",
+          "content": "How much does the Growth plan cost?"
+        },
+        {
+          "role": "assistant",
+          "content": "Growth is $49/month with 100,000 messages included. [1]"
+        }
+      ],
+      "expected_sources": [
+        "05-billing-plans.md"
+      ],
+      "with_history": {
+        "searched_as": "Can I downgrade from the Growth plan later?",
+        "retrieved_sources": [
+          "05-billing-plans.md",
+          "03-rate-limits.md",
+          "01-getting-started.md",
+          "02-authentication.md"
+        ],
+        "first_relevant_rank": 1
+      },
+      "without_history": {
+        "searched_as": "And can I downgrade from it later?",
+        "retrieved_sources": [
+          "05-billing-plans.md",
+          "03-rate-limits.md",
+          "02-authentication.md",
+          "01-getting-started.md"
+        ],
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "question": "Why isn't the last one showing up for some of my emails?",
+      "history": [
+        {
+          "role": "user",
+          "content": "What webhook events does Nimbus emit?"
+        },
+        {
+          "role": "assistant",
+          "content": "Nimbus emits message.queued, message.delivered, message.bounced, and message.opened. [1]"
+        }
+      ],
+      "expected_sources": [
+        "04-webhooks.md",
+        "06-troubleshooting.md"
+      ],
+      "with_history": {
+        "searched_as": "Why isn't the message.opened webhook event showing up for some of my emails?",
+        "retrieved_sources": [
+          "06-troubleshooting.md",
+          "04-webhooks.md",
+          "01-getting-started.md",
+          "05-billing-plans.md"
+        ],
+        "first_relevant_rank": 1
+      },
+      "without_history": {
+        "searched_as": "Why isn't the last one showing up for some of my emails?",
+        "retrieved_sources": [
+          "06-troubleshooting.md",
+          "05-billing-plans.md",
+          "01-getting-started.md",
+          "04-webhooks.md"
+        ],
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "question": "Why didn't it get delivered?",
+      "history": [
+        {
+          "role": "user",
+          "content": "How do I send my first message with Nimbus?"
+        },
+        {
+          "role": "assistant",
+          "content": "Copy your test API key from Settings -> API Keys, then POST to /v1/messages with channel, to, and body. [1]"
+        }
+      ],
+      "expected_sources": [
+        "01-getting-started.md",
+        "06-troubleshooting.md"
+      ],
+      "with_history": {
+        "searched_as": "Why didn't my first message sent with Nimbus get delivered?",
+        "retrieved_sources": [
+          "01-getting-started.md",
+          "04-webhooks.md",
+          "03-rate-limits.md",
+          "06-troubleshooting.md"
+        ],
+        "first_relevant_rank": 1
+      },
+      "without_history": {
+        "searched_as": "Why didn't it get delivered?",
+        "retrieved_sources": [
+          "06-troubleshooting.md",
+          "04-webhooks.md",
+          "01-getting-started.md",
+          "05-billing-plans.md"
+        ],
+        "first_relevant_rank": 1
+      }
+    },
+    {
+      "question": "How do I verify a webhook signature?",
+      "history": [
+        {
+          "role": "user",
+          "content": "What is the per-second rate limit on the Growth plan?"
+        },
+        {
+          "role": "assistant",
+          "content": "The Growth plan allows 50 requests per second. [1]"
+        }
+      ],
+      "expected_sources": [
+        "04-webhooks.md"
+      ],
+      "with_history": {
+        "searched_as": "How do I verify a webhook signature?",
+        "retrieved_sources": [
+          "04-webhooks.md",
+          "06-troubleshooting.md",
+          "01-getting-started.md",
+          "02-authentication.md"
+        ],
+        "first_relevant_rank": 1
+      },
+      "without_history": {
+        "searched_as": "How do I verify a webhook signature?",
+        "retrieved_sources": [
+          "04-webhooks.md",
+          "06-troubleshooting.md",
+          "01-getting-started.md",
+          "02-authentication.md"
+        ],
+        "first_relevant_rank": 1
+      }
+    }
+  ]
+}

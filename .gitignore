@@ -21,6 +21,11 @@ eval/results/*
 !eval/results/eval-20261029T030407Z.md
 !eval/results/eval-20261029T030606Z.json
 !eval/results/eval-20261029T030606Z.md
+!eval/results/eval-20261225T033603Z.json
+!eval/results/eval-20261225T033603Z.md
+!eval/results/eval-20261225T033600Z.json
+!eval/results/eval-20261225T033600Z.md
+!eval/results/models-gpt-4o-mini-vs-gpt-6-luna.md
 *.npz
 
 # OS / editor / assistant
